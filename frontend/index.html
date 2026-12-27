@@ -3,461 +3,556 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Investigation Assistant — Offline Desktop</title>
+  <title>ByteCraft — Offline Cyber Investigation Workspace</title>
   <style>
     :root {
-      --bg: #f4f6f9;
-      --surface: #ffffff;
-      --surface-2: #f8fafc;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --text: #0f172a;
-      --muted: #475569;
-      --subtle: #64748b;
-      --navy: #1e293b;
-      --primary: #1d4ed8;
-      --primary-hover: #1e40af;
-      --primary-soft: #eff6ff;
-      --ok: #15803d;
-      --ok-bg: #dcfce7;
-      --warn: #b45309;
-      --warn-bg: #fef3c7;
-      --err: #b91c1c;
-      --err-bg: #fee2e2;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-      --radius: 12px;
+      --bg: #09090b;
+      --surface: #111114;
+      --surface-2: #18181b;
+      --surface-3: #202025;
+      --border: #27272a;
+      --border-hi: #3f3f46;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --subtle: #71717a;
+      --accent: #10b981;        /* Cyber Emerald */
+      --accent-hi: #34d399;
+      --accent-dim: rgba(16, 185, 129, 0.12);
+      --accent-glow: rgba(16, 185, 129, 0.25);
+      --amber: #f59e0b;         /* Signal Amber */
+      --amber-dim: rgba(245, 158, 11, 0.12);
+      --err: #ef4444;
+      --err-dim: rgba(239, 68, 68, 0.12);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "Noto Sans Tamil", sans-serif;
+      --radius: 10px;
     }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
-      background: var(--bg);
+      font-family: var(--sans);
+      background:
+        radial-gradient(circle at 15% 0%, rgba(16, 185, 129, 0.06), transparent 38%),
+        radial-gradient(circle at 85% 100%, rgba(245, 158, 11, 0.04), transparent 40%),
+        var(--bg);
       color: var(--text);
+      font-size: 13.5px;
       line-height: 1.5;
-      font-size: 14px;
+      min-height: 100vh;
+      font-variant-numeric: tabular-nums;
     }
 
     /* Top Bar */
     header {
-      background: var(--navy);
-      color: #fff;
-      padding: 12px 24px;
+      height: 56px;
+      padding: 0 24px;
+      background: rgba(9, 9, 11, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       position: sticky;
       top: 0;
-      z-index: 20;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+      z-index: 30;
     }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon {
-      width: 34px; height: 34px; border-radius: 8px;
-      background: #3b82f6; display: grid; place-items: center;
-      font-weight: 800; font-size: 16px;
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 7px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      color: var(--accent-hi);
+      font-family: var(--mono);
+      font-weight: 800; font-size: 13px;
+      display: grid; place-items: center;
+      box-shadow: 0 0 14px var(--accent-glow);
     }
-    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; }
-    .brand-sub { font-size: 11px; color: #cbd5e1; }
-    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .status-pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 12px; padding: 4px 10px; border-radius: 999px;
-      background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(134, 239, 172, 0.35);
+    .brand h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 0.3px; }
+    .brand-sub { font-size: 11px; color: var(--subtle); font-family: var(--mono); }
+    .header-right { display: flex; align-items: center; gap: 8px; }
+
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--accent-dim); border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--accent-hi); font-size: 11px; font-family: var(--mono);
     }
+    .pulse-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--accent-hi);
+      box-shadow: 0 0 8px var(--accent-hi);
+      animation: blink 2s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.35} }
 
-    main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 60px; }
+    main { max-width: 1340px; margin: 0 auto; padding: 24px 20px 64px; }
 
-    /* Cards & Layout */
+    /* Cards & Surfaces */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 20px;
-      box-shadow: var(--shadow);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
-    .card-title { margin: 0 0 6px; font-size: 17px; font-weight: 700; color: var(--text); }
-    .card-desc { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
-    .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; align-items: start; }
+    .card-title { margin: 0 0 4px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .card-desc { margin: 0 0 16px; font-size: 12.5px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: start; }
     .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    /* KPI Strip */
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px;
+    }
+    @media (max-width: 820px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 11px; color: var(--subtle); text-transform: uppercase; letter-spacing: 0.6px; font-family: var(--mono); }
+    .kpi-val { font-size: 19px; font-weight: 700; margin-top: 4px; color: var(--text); }
+    .kpi-val.emerald { color: var(--accent-hi); }
 
     /* Form Controls */
-    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 5px; }
+    label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin: 12px 0 5px; }
     input, textarea, select {
       width: 100%; padding: 9px 12px;
-      border: 1px solid var(--border-strong); border-radius: 8px;
-      background: #fff; color: var(--text); font-size: 14px;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px;
+      font-size: 13.5px; font-family: var(--sans);
       transition: border-color 0.15s, box-shadow 0.15s;
     }
     input:focus, textarea:focus, select:focus {
-      outline: none; border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+      outline: none; border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
     }
 
     /* Buttons */
     button {
-      background: var(--primary); color: #fff; border: none;
-      padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
-      cursor: pointer; transition: background 0.15s, transform 0.05s;
+      background: var(--accent); color: #052e16;
+      border: 1px solid var(--accent);
+      padding: 8px 15px; border-radius: 7px;
+      font-size: 12.5px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s;
       display: inline-flex; align-items: center; gap: 6px;
     }
-    button:hover { background: var(--primary-hover); }
-    button:active { transform: translateY(1px); }
-    button.secondary { background: #fff; color: var(--text); border: 1px solid var(--border-strong); }
-    button.secondary:hover { background: var(--surface-2); }
-    button.ghost { background: transparent; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.22); }
-    button.ghost:hover { background: rgba(255,255,255,0.1); }
-    button.danger { background: var(--err); }
-    button.danger:hover { background: #991b1b; }
-    button.sm { padding: 6px 11px; font-size: 12px; }
-    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    button:hover { background: var(--accent-hi); border-color: var(--accent-hi); }
+    button.secondary {
+      background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border-hi); font-weight: 600;
+    }
+    button.secondary:hover { background: var(--surface-3); border-color: var(--muted); }
+    button.ghost {
+      background: transparent; color: var(--muted);
+      border: 1px solid var(--border); font-weight: 500;
+    }
+    button.ghost:hover { color: var(--text); border-color: var(--border-hi); }
+    button.danger {
+      background: var(--err-dim); color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+    button.danger:hover { background: rgba(239, 68, 68, 0.22); }
+    button.sm { padding: 5px 10px; font-size: 11.5px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
     /* Badges */
     .badge {
-      display: inline-block; font-size: 11px; font-weight: 600;
-      padding: 3px 9px; border-radius: 999px;
-      background: var(--primary-soft); color: var(--primary);
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 600; font-family: var(--mono);
+      padding: 2px 8px; border-radius: 999px;
+      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
     }
-    .badge.ok { background: var(--ok-bg); color: var(--ok); }
-    .badge.warn { background: var(--warn-bg); color: var(--warn); }
-    .badge.err { background: var(--err-bg); color: var(--err); }
-    .badge.neutral { background: #f1f5f9; color: var(--muted); }
+    .badge.ok { background: var(--accent-dim); color: var(--accent-hi); border-color: rgba(16, 185, 129, 0.35); }
+    .badge.warn { background: var(--amber-dim); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+    .badge.err { background: var(--err-dim); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
 
-    /* Step Navigation inside Case */
-    .case-banner {
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 16px 20px; margin-bottom: 18px; box-shadow: var(--shadow);
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    /* Case Top Banner & Minimal Tabs */
+    .case-top {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 14px;
     }
-    .stepper {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px;
+    .nav-rail {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      padding: 5px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 10px;
+      margin-bottom: 16px;
     }
-    @media (max-width: 780px) { .stepper { grid-template-columns: repeat(2, 1fr); } }
-    .step-btn {
-      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
-      border-radius: 10px; padding: 12px 14px; text-align: left;
-      display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow);
+    .nav-tab {
+      flex: 1; min-width: 150px;
+      background: transparent; border: 1px solid transparent;
+      color: var(--muted); padding: 9px 12px; border-radius: 7px;
+      justify-content: flex-start; font-weight: 600; font-size: 12.5px;
     }
-    .step-btn:hover { background: var(--surface-2); border-color: var(--primary); }
-    .step-btn.active { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
-    .step-num {
-      width: 26px; height: 26px; border-radius: 999px; flex-shrink: 0;
-      background: #e2e8f0; color: var(--text); font-weight: 700; font-size: 12px;
-      display: grid; place-items: center;
+    .nav-tab:hover { color: var(--text); background: var(--surface-2); border-color: transparent; }
+    .nav-tab.active {
+      background: var(--surface-3); color: var(--accent-hi);
+      border-color: rgba(16, 185, 129, 0.35);
     }
-    .step-btn.active .step-num { background: var(--primary); color: #fff; }
-    .step-title { font-size: 13px; font-weight: 700; display: block; }
-    .step-sub { font-size: 11px; color: var(--subtle); display: block; font-weight: 400; }
+    .nav-num {
+      font-family: var(--mono); font-size: 11px;
+      padding: 1px 6px; border-radius: 5px;
+      background: var(--bg); color: var(--subtle); border: 1px solid var(--border);
+    }
+    .nav-tab.active .nav-num { color: var(--accent-hi); border-color: var(--accent); }
 
     /* Tables */
     .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 10px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-    th { background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { background: var(--surface-2); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; font-family: var(--mono); }
     tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.015); }
 
-    /* Case List Cards */
-    .case-item {
-      border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+    /* Case List */
+    .case-row {
+      border: 1px solid var(--border); border-radius: 9px; padding: 14px 16px;
+      background: var(--surface-2); margin-bottom: 10px;
       display: flex; justify-content: space-between; align-items: center; gap: 12px;
-      margin-bottom: 10px; background: #fff; transition: border-color 0.15s;
+      transition: border-color 0.15s;
     }
-    .case-item:hover { border-color: var(--primary); }
+    .case-row:hover { border-color: var(--accent); }
 
     /* Chat */
+    .chat-layout { display: grid; grid-template-columns: 1fr 370px; gap: 16px; align-items: start; }
+    @media (max-width: 1040px) { .chat-layout { grid-template-columns: 1fr; } }
+
     .chat-box {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
-      padding: 16px; min-height: 300px; max-height: 480px; overflow-y: auto;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; min-height: 340px; max-height: 500px; overflow-y: auto;
       display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px;
     }
-    .bubble { padding: 12px 15px; border-radius: 10px; max-width: 92%; }
-    .bubble.user { background: var(--primary); color: #fff; align-self: flex-end; }
-    .bubble.assistant { background: #fff; border: 1px solid var(--border); align-self: flex-start; width: 100%; }
+    .bubble { padding: 12px 15px; border-radius: 9px; max-width: 94%; }
+    .bubble.user {
+      background: var(--surface-3); border: 1px solid var(--border-hi);
+      color: var(--text); align-self: flex-end;
+    }
+    .bubble.assistant {
+      background: var(--surface); border: 1px solid var(--border);
+      align-self: flex-start; width: 100%;
+    }
     .chip {
-      background: #fff; color: var(--primary); border: 1px solid #bfdbfe;
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+      padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 500;
     }
-    .chip:hover { background: var(--primary-soft); }
+    .chip:hover { color: var(--accent-hi); border-color: var(--accent); background: var(--accent-dim); }
     .advisory-box {
-      background: var(--warn-bg); color: #78350f; border-left: 4px solid var(--warn);
-      padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 10px;
+      background: var(--amber-dim); color: #fde68a; border-left: 3px solid var(--amber);
+      padding: 9px 12px; border-radius: 6px; font-size: 12.5px; margin-bottom: 10px;
     }
-    .info-box {
-      background: var(--primary-soft); color: #1e3a8a; border-left: 4px solid var(--primary);
-      padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-bottom: 14px;
+    .cite-row { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .cite-pill {
+      font-size: 11px; font-family: var(--mono);
+      background: var(--surface-2); color: var(--accent-hi);
+      padding: 3px 9px; border-radius: 6px; border: 1px solid rgba(16, 185, 129, 0.3);
+      cursor: pointer; font-weight: 600;
     }
-    .cite-row { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
-    .cite-pill { font-size: 11px; background: #f1f5f9; color: var(--primary); padding: 3px 9px; border-radius: 6px; border: 1px solid #bfdbfe; cursor: pointer; font-weight: 600; }
-    .cite-pill:hover { background: var(--primary-soft); }
-    .cowork-bar { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--border); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .drawer-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.35); z-index: 40; display: flex; justify-content: flex-end; }
-    .drawer { width: min(520px, 95vw); background: #fff; height: 100%; padding: 20px; overflow-y: auto; box-shadow: -4px 0 20px rgba(0,0,0,0.18); }
-    .highlight-row { background: #fef9c3 !important; font-weight: 600; }
-    .progress-bar { height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; }
-    .progress-fill { height: 100%; background: var(--primary); width: 65%; animation: pulse 1.2s infinite ease-in-out; }
-    @keyframes pulse { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
+    .cite-pill:hover { background: var(--accent-dim); }
+    .cowork-bar {
+      margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--border);
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    }
+
+    /* Interactive SVG Network Graph Panel */
+    .graph-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px; position: sticky; top: 72px;
+    }
+    .graph-svg {
+      width: 100%; height: 320px; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 8px; display: block;
+    }
+    .graph-node { cursor: pointer; transition: opacity 0.15s; }
+    .graph-node:hover { opacity: 0.85; }
+
+    /* Drawer & Command Palette */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px); z-index: 50; display: flex; justify-content: flex-end;
+    }
+    .drawer {
+      width: min(540px, 95vw); background: var(--surface); height: 100%;
+      padding: 22px; overflow-y: auto; border-left: 1px solid var(--border);
+    }
+    .highlight-row td { background: rgba(245, 158, 11, 0.14) !important; color: #fde68a; font-weight: 600; }
+
+    .cmd-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px); z-index: 60; display: grid; place-items: start center; padding-top: 12vh;
+    }
+    .cmd-box {
+      width: min(540px, 92vw); background: var(--surface); border: 1px solid var(--border-hi);
+      border-radius: 12px; padding: 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    .cmd-item {
+      width: 100%; justify-content: space-between; text-align: left;
+      background: transparent; color: var(--text); border: 1px solid transparent;
+      padding: 9px 12px; margin-top: 4px; font-weight: 500;
+    }
+    .cmd-item:hover { background: var(--surface-2); border-color: var(--accent); color: var(--accent-hi); }
+
+    .mono { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+    .muted { color: var(--muted); font-size: 12px; }
     .hidden { display: none !important; }
-    .muted { color: var(--subtle); font-size: 12px; }
-    details { margin-top: 10px; }
-    summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--primary); }
+    .progress-bar { height: 4px; background: var(--surface-3); border-radius: 999px; overflow: hidden; margin-top: 10px; }
+    .progress-fill { height: 100%; background: var(--accent); width: 65%; animation: pulse 1.1s infinite ease-in-out; }
+    @keyframes pulse { 0%,100%{opacity:0.4} 50%{opacity:1} }
   </style>
 </head>
 <body>
 
 <header>
   <div class="brand">
-    <div class="brand-icon">AI</div>
+    <div class="brand-mark">BC</div>
     <div>
-      <h1 data-i18n="appTitle">AI Investigation Assistant</h1>
-      <div class="brand-sub" data-i18n="appSub">100% Offline Local Desktop · Evidence Read-Only</div>
+      <h1 data-i18n="appTitle">ByteCraft Investigation OS</h1>
+      <div class="brand-sub" data-i18n="appSub">127.0.0.1 LOOPBACK · ZERO CLOUD EGRESS</div>
     </div>
   </div>
-  <div class="header-actions">
-    <span class="status-pill">● <span data-i18n="offlineReady">Offline &amp; Ready</span></span>
+  <div class="header-right">
+    <span class="live-pill"><span class="pulse-dot"></span><span id="hdr-llm-status">OFFLINE · READY</span></span>
+    <button class="ghost sm hidden" onclick="openCmd()" id="cmd-btn">⌘K Quick Actions</button>
     <button class="ghost sm" onclick="toggleLang()" id="lang-btn">தமிழ்</button>
-    <button class="ghost sm hidden" onclick="lockApp()" id="lock-btn" data-i18n="lockBtn">Lock Screen</button>
+    <button class="ghost sm hidden" onclick="lockApp()" id="lock-btn" data-i18n="lockBtn">Lock</button>
     <button class="danger sm hidden" onclick="logout()" id="logout-btn" data-i18n="logoutBtn">Sign Out</button>
   </div>
 </header>
 
 <main>
-  <!-- 1. LOGIN VIEW -->
-  <section id="login-view" style="max-width: 460px; margin: 40px auto;">
+  <!-- 1. LOGIN -->
+  <section id="login-view" style="max-width: 440px; margin: 56px auto;">
     <div class="card">
-      <h2 class="card-title" data-i18n="loginTitle">Sign In to Start</h2>
-      <p class="card-desc" data-i18n="loginDesc">All case files, chats, and reports stay strictly on this computer.</p>
+      <div class="badge ok" style="margin-bottom:10px;">TEAM BYTECRAFT · LOCAL FORENSICS</div>
+      <h2 class="card-title" style="font-size:20px;" data-i18n="loginTitle">Authenticate Workspace</h2>
+      <p class="card-desc" data-i18n="loginDesc">All records, AI inference, and audit chains run strictly on this machine.</p>
 
       <label data-i18n="username">Username</label>
-      <input id="login-user" value="io_officer" placeholder="Enter username" />
-
+      <input id="login-user" value="io_officer" />
       <label data-i18n="password">Password</label>
-      <input id="login-pass" type="password" value="Officer@2026!" placeholder="Enter password" onkeydown="if(event.key==='Enter') login()" />
+      <input id="login-pass" type="password" value="Officer@2026!" onkeydown="if(event.key==='Enter') login()" />
 
-      <div class="row" style="margin-top: 16px;">
-        <button onclick="login()" style="flex:1; justify-content:center;" data-i18n="signIn">Sign In</button>
-      </div>
-      <div id="login-err" style="color:var(--err); font-size:13px; margin-top:8px;"></div>
+      <button onclick="login()" style="width:100%; justify-content:center; margin-top:16px;" data-i18n="signIn">Enter Workspace →</button>
+      <div id="login-err" style="color:#fca5a5; font-size:12px; margin-top:8px;"></div>
 
-      <hr style="border:none; border-top:1px solid var(--border); margin:18px 0 12px;" />
-      <div class="muted" style="margin-bottom:8px;">Quick Demo Sign-In Helpers:</div>
-      <div class="row">
-        <button class="secondary sm" onclick="fillDemo('io_officer', 'Officer@2026!')">Investigating Officer (IO)</button>
-        <button class="secondary sm" onclick="fillDemo('admin_user', 'Admin@2026!')">Administrator</button>
+      <div style="border-top:1px solid var(--border); margin-top:18px; padding-top:12px;">
+        <div class="mono" style="margin-bottom:8px;">DEMO CREDENTIALS:</div>
+        <div class="row">
+          <button class="secondary sm" onclick="fillDemo('io_officer', 'Officer@2026!')">Investigating Officer</button>
+          <button class="secondary sm" onclick="fillDemo('admin_user', 'Admin@2026!')">Administrator</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- 2. APP LOCK VIEW (FR-1.4) -->
-  <section id="lock-view" class="hidden" style="max-width: 420px; margin: 60px auto;">
+  <!-- 2. APP LOCK -->
+  <section id="lock-view" class="hidden" style="max-width: 400px; margin: 72px auto;">
     <div class="card">
-      <h2 class="card-title">Screen Locked for Privacy</h2>
-      <p class="card-desc">Your case remains open safely. Enter your password to continue.</p>
+      <div class="badge warn" style="margin-bottom:10px;">SESSION LOCKED (423)</div>
+      <h2 class="card-title">Unlock Application</h2>
+      <p class="card-desc">OS screen is unaffected. Enter your password to resume.</p>
       <input id="unlock-pass" type="password" placeholder="Password" onkeydown="if(event.key==='Enter') unlockApp()" />
       <div class="row" style="margin-top:12px;">
-        <button onclick="unlockApp()">Unlock</button>
-        <span id="unlock-err" style="color:var(--err); font-size:12px;"></span>
+        <button onclick="unlockApp()">Unlock →</button>
+        <span id="unlock-err" style="color:#fca5a5; font-size:12px;"></span>
       </div>
     </div>
   </section>
 
-  <!-- 3. IO HOME: CASE PICKER & NEW CASE -->
+  <!-- 3. IO HOME (CASES) -->
   <section id="io-home-view" class="hidden">
-    <div class="info-box">
-      <strong data-i18n="welcomeTitle">Welcome, Investigating Officer.</strong>
-      <span data-i18n="welcomeDesc">Open an existing case on the left, or register a new case on the right to link your evidence folder.</span>
-    </div>
-
     <div class="grid-2">
       <div class="card">
-        <h2 class="card-title" data-i18n="myCases">My Cases</h2>
-        <p class="card-desc" data-i18n="myCasesDesc">Select a case to view its files, chat history, and generated notices.</p>
+        <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+          <div>
+            <h2 class="card-title" data-i18n="myCases">Active Case Dockets</h2>
+            <p class="card-desc" style="margin-bottom:0;" data-i18n="myCasesDesc">Select a case to open its AI assistant, link graph, and evidence.</p>
+          </div>
+          <span class="badge ok">IO ISOLATED</span>
+        </div>
         <div id="cases-list"></div>
       </div>
 
       <div class="card">
-        <h2 class="card-title" data-i18n="newCase">+ Start a New Case</h2>
-        <p class="card-desc" data-i18n="newCaseDesc">Each case links to one dedicated evidence folder on your computer or drive.</p>
-        <label>Crime / FIR Number</label>
-        <input id="c-crime" placeholder="e.g. CR-102/2026" />
-        <label>Incident Date</label>
-        <input id="c-date" type="date" value="2026-12-10" />
-        <label>Police Station</label>
-        <input id="c-station" placeholder="e.g. Cyber Crime PS Chennai" />
-        <label>District</label>
-        <input id="c-district" placeholder="e.g. Chennai" />
-        <label>Brief Description</label>
-        <textarea id="c-desc" rows="2" placeholder="Short summary of the complaint or investigation"></textarea>
-        <button style="margin-top:14px; width:100%; justify-content:center;" onclick="createCase()" data-i18n="createCaseBtn">Create Case &amp; Open</button>
+        <h2 class="card-title" data-i18n="newCase">+ Register New Case</h2>
+        <p class="card-desc" data-i18n="newCaseDesc">Each case binds to one read-only evidence folder.</p>
+        <label>Crime / FIR Number</label><input id="c-crime" placeholder="e.g. CR-108/2026" />
+        <label>Incident Date</label><input id="c-date" type="date" value="2026-12-10" />
+        <label>Police Station</label><input id="c-station" placeholder="Cyber Crime PS Chennai" />
+        <label>District</label><input id="c-district" placeholder="Chennai" />
+        <label>Brief Description</label><textarea id="c-desc" rows="2" placeholder="UPI fraud & telecom correlation"></textarea>
+        <button style="margin-top:14px; width:100%; justify-content:center;" onclick="createCase()" data-i18n="createCaseBtn">Create &amp; Open Case →</button>
       </div>
     </div>
   </section>
 
-  <!-- 4. IO CASE WORKSPACE (4 CLEAR STEPS) -->
+  <!-- 4. IO CASE WORKSPACE -->
   <section id="io-case-view" class="hidden">
-    <div class="case-banner">
+    <div class="case-top">
       <div>
-        <button class="secondary sm" onclick="backToCases()" style="margin-bottom:6px;">← <span data-i18n="allCases">All Cases</span></button>
-        <h2 style="margin:0; font-size:18px;" id="active-case-title">Case</h2>
+        <div class="row" style="margin-bottom:4px;">
+          <button class="ghost sm" onclick="backToCases()">← <span data-i18n="allCases">All Cases</span></button>
+          <span class="badge ok" id="case-status-badge">ACTIVE</span>
+        </div>
+        <h2 style="margin:0; font-size:20px; letter-spacing:-0.02em;" id="active-case-title">Case</h2>
         <div class="muted" id="active-case-sub"></div>
       </div>
-      <div class="row">
-        <span class="badge ok" id="case-status-badge">ACTIVE</span>
-      </div>
     </div>
 
-    <div class="stepper">
-      <button class="step-btn active" onclick="goStep('files', this)">
-        <span class="step-num">1</span>
-        <span><span class="step-title" data-i18n="s1Title">Evidence Files</span><span class="step-sub" data-i18n="s1Sub">Link folder &amp; import</span></span>
-      </button>
-      <button class="step-btn" onclick="goStep('ocr', this)">
-        <span class="step-num">2</span>
-        <span><span class="step-title" data-i18n="s2Title">Scanned Docs</span><span class="step-sub" data-i18n="s2Sub">Tamil + English OCR</span></span>
-      </button>
-      <button class="step-btn" id="btn-step-chat" onclick="goStep('chat', this)">
-        <span class="step-num">3</span>
-        <span><span class="step-title" data-i18n="s3Title">AI Chatbot</span><span class="step-sub" data-i18n="s3Sub">Ask, analyse &amp; links</span></span>
-      </button>
-      <button class="step-btn" onclick="goStep('docs', this)">
-        <span class="step-num">4</span>
-        <span><span class="step-title" data-i18n="s4Title">Reports &amp; Notices</span><span class="step-sub" data-i18n="s4Sub">Letters, drafts &amp; BSA §63</span></span>
-      </button>
+    <!-- Live Telemetry Strip -->
+    <div class="kpi-strip">
+      <div class="kpi"><div class="kpi-label">Evidence Files</div><div class="kpi-val" id="kpi-files">0</div></div>
+      <div class="kpi"><div class="kpi-label">Verified Rows</div><div class="kpi-val emerald" id="kpi-rows">0</div></div>
+      <div class="kpi"><div class="kpi-label">SHA-256 Integrity</div><div class="kpi-val emerald" id="kpi-hash">READY</div></div>
+      <div class="kpi"><div class="kpi-label">Generated Docs</div><div class="kpi-val" id="kpi-docs">0</div></div>
     </div>
 
-    <!-- STEP 1: EVIDENCE FILES -->
+    <!-- Minimal Navigation Rail -->
+    <div class="nav-rail">
+      <button class="nav-tab active" onclick="goStep('files', this)"><span class="nav-num">01</span> <span data-i18n="s1Title">Evidence Intake</span></button>
+      <button class="nav-tab" onclick="goStep('ocr', this)"><span class="nav-num">02</span> <span data-i18n="s2Title">OCR (eng+tam)</span></button>
+      <button class="nav-tab" onclick="goStep('chat', this)"><span class="nav-num">03</span> <span data-i18n="s3Title">AI Chat &amp; Graph</span></button>
+      <button class="nav-tab" onclick="goStep('docs', this)"><span class="nav-num">04</span> <span data-i18n="s4Title">Reports &amp; BSA §63</span></button>
+    </div>
+
+    <!-- STEP 1: EVIDENCE INTAKE -->
     <div id="step-files" class="card">
-      <h3 class="card-title" data-i18n="s1Heading">Step 1: Link Evidence Folder &amp; Import Records</h3>
-      <p class="card-desc">Your original files are opened in <strong>read-only mode</strong> and are never modified or renamed.</p>
+      <h3 class="card-title" data-i18n="s1Heading">Read-Only Evidence Folder &amp; Integrity Verification</h3>
+      <p class="card-desc">Files are opened strictly <code>O_RDONLY</code>. SHA-256 raw hashes are verified on scan and re-verified on parse.</p>
 
-      <div id="folder-link-box" style="background:var(--surface-2); padding:14px; border-radius:8px; border:1px solid var(--border); margin-bottom:14px;">
-        <label style="margin-top:0;">Evidence Folder Path</label>
-        <div class="row">
-          <input id="folder-input" style="flex:1;" placeholder="/path/to/case/folder" />
-          <button class="secondary" onclick="pickFolder()" id="browse-btn">Browse Folder…</button>
-          <button onclick="bindFolder()" id="bind-btn">Link Folder</button>
-          <button class="secondary" onclick="useSampleFolder()" id="sample-btn">Use Sample Folder</button>
-          <button onclick="scanFolder()" id="scan-btn">Scan for Files</button>
-        </div>
-        <div id="intake-progress" class="progress-bar hidden"><div class="progress-fill"></div></div>
+      <div class="row" style="background:var(--bg); padding:12px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
+        <input id="folder-input" style="flex:1;" placeholder="/path/to/case/folder" />
+        <button class="secondary" onclick="pickFolder()" id="browse-btn">Browse…</button>
+        <button onclick="bindFolder()" id="bind-btn">Link Folder</button>
+        <button class="secondary" onclick="useSampleFolder()" id="sample-btn">Sample Folder</button>
+        <button class="secondary" onclick="scanFolder()" id="scan-btn">Scan Files</button>
       </div>
+      <div id="intake-progress" class="progress-bar hidden"><div class="progress-fill"></div></div>
 
-      <div id="files-empty" class="muted">Click <strong>Scan for Files</strong> to inspect your evidence folder.</div>
+      <div id="files-empty" class="muted">Click <strong>Scan Files</strong> to inspect your evidence folder.</div>
       <div id="files-table-wrap" class="table-wrap hidden">
         <table>
-          <thead>
-            <tr>
-              <th style="width:36px;">Use</th>
-              <th>File Name</th>
-              <th>Record Type</th>
-              <th>Timezone</th>
-              <th>Status</th>
-              <th>Rows Imported</th>
-            </tr>
-          </thead>
+          <thead><tr><th style="width:36px;">Use</th><th>File</th><th>Record Type</th><th>Timezone</th><th>Status</th><th>Rows</th></tr></thead>
           <tbody id="files-tbody"></tbody>
         </table>
       </div>
 
       <div class="row" style="margin-top:14px;">
-        <button onclick="parseConfirmed()" id="parse-btn" class="hidden">Import Selected Files into Case</button>
+        <button onclick="parseConfirmed()" id="parse-btn" class="hidden">Confirm &amp; Import Selected →</button>
         <span id="parse-msg" class="muted"></span>
       </div>
     </div>
 
-    <!-- STEP 2: SCANNED DOCS (OCR) -->
+    <!-- STEP 2: OCR -->
     <div id="step-ocr" class="card hidden">
-      <h3 class="card-title">Step 2: Read Scanned PDFs &amp; Images (Tamil + English OCR)</h3>
-      <p class="card-desc">OCR runs locally on your computer only when you click below. Low-confidence words are flagged for your review.</p>
+      <h3 class="card-title">Local Tamil + English OCR (Tesseract 5)</h3>
+      <p class="card-desc">Runs locally page-by-page only when triggered. Low-confidence tokens are gated until approved.</p>
       <div class="row">
-        <button onclick="runOcrSelected()">Extract Text from Scanned Files (Tamil + English)</button>
-        <button class="secondary" onclick="loadAllOcrPages()">Refresh Extracted Pages</button>
+        <button onclick="runOcrSelected()">Extract Text (eng+tam)</button>
+        <button class="secondary" onclick="loadAllOcrPages()">Refresh Review Queue</button>
       </div>
       <div id="ocr-results" style="margin-top:14px;"></div>
     </div>
 
-    <!-- STEP 3: ASK & ANALYSE (CHAT + TOOLS) -->
+    <!-- STEP 3: AI CHAT + LIVE INTERACTIVE SVG LINK GRAPH -->
     <div id="step-chat" class="hidden">
-      <div class="card">
-        <div class="card-desc" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <span>Main AI Investigation Chatbot — every answer cites exact files and rows.</span>
-        <span class="badge" id="chat-engine-badge">Tool-Card Mode</span>
-      </div>
-
-        <div class="chat-box" id="chat-log"></div>
-
-        <div class="row">
-          <input id="chat-input" style="flex:1;" placeholder="Ask a question in English or தமிழ் (e.g. 'Profile 9876543210' or 'Correlate calls with bank within 60 min')" onkeydown="if(event.key==='Enter') sendChat()" />
-          <button onclick="sendChat()" data-i18n="send">Ask</button>
-        </div>
-
-        <div class="row" style="margin-top:10px;">
-          <span class="muted">Try asking:</span>
-          <button class="chip" onclick="quickAsk('Profile 9876543210')">Profile 9876543210</button>
-          <button class="chip" onclick="quickAsk('Correlate calls with bank transactions within 60 min')">Call ↔ Bank (60m)</button>
-          <button class="chip" onclick="quickAsk('What next?')">What Next?</button>
-          <button class="chip" onclick="quickAsk('9876543210 அழைப்பு விவரங்கள்')">தமிழ்: அழைப்பு விவரம்</button>
-          <button class="chip" onclick="quickAsk('வங்கி இணைப்புகள் காட்டு')">தமிழ்: வங்கி இணைப்பு</button>
-          <button class="chip" onclick="quickAsk('அடுத்து என்ன செய்ய வேண்டும்?')">தமிழ்: அடுத்து என்ன?</button>
-          <button class="chip" onclick="quickAsk('What legal sections apply here?')">Legal Provisions</button>
-        </div>
-
-        <details>
-          <summary>Advanced Analysis &amp; Guided Workflows (Patterns, CGNAT IP, Cross-Case Links)</summary>
-          <div style="padding-top:12px;">
-            <div class="row" style="margin-bottom:10px;">
-              <button class="secondary sm" onclick="loadAnalyticsPanel('summary')">Case Summary</button>
-              <button class="secondary sm" onclick="loadAnalyticsPanel('patterns')">Telecom &amp; Bank Patterns</button>
-              <button class="secondary sm" onclick="loadAnalyticsPanel('correlations')">IP / CGNAT Correlations</button>
-              <button class="secondary sm" onclick="loadAnalyticsPanel('cross')">Cross-Case Matches</button>
+      <div class="chat-layout">
+        <div class="card" style="margin-bottom:0;">
+          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <div>
+              <h3 class="card-title">AI Investigation Assistant</h3>
+              <div class="muted">Verified SQL tables render in &lt;0.2s · Local LLM streams grounded prose</div>
             </div>
-            <div class="row">
-              <input id="wf-phone" style="width:180px;" value="9876543210" placeholder="Phone number" />
-              <button class="sm" onclick="runWorkflow('profile_suspect')">Guided Workflow: Profile Suspect</button>
-              <button class="secondary sm" onclick="runWorkflow('trace_bank_trail')">Guided Workflow: Trace Bank Trail</button>
-            </div>
-            <div id="analytics-output" style="margin-top:12px;"></div>
+            <span class="badge ok" id="chat-engine-badge">Qwen3-8B</span>
           </div>
-        </details>
+
+          <div class="chat-box" id="chat-log"></div>
+
+          <div class="row">
+            <input id="chat-input" style="flex:1;" placeholder="Ask in English, தமிழ், or Tanglish (e.g. 'Profile 9876543210')..." onkeydown="if(event.key==='Enter') sendChat()" />
+            <button onclick="sendChat()" data-i18n="send">Ask →</button>
+          </div>
+
+          <div class="row" style="margin-top:10px;">
+            <button class="chip" onclick="quickAsk('Profile 9876543210')">Profile 9876543210</button>
+            <button class="chip" onclick="quickAsk('Correlate calls with bank transactions within 60 min')">Call ↔ Bank (60m)</button>
+            <button class="chip" onclick="quickAsk('What next?')">What Next?</button>
+            <button class="chip" onclick="quickAsk('9876543210 அழைப்பு விவரங்கள்')">தமிழ்: அழைப்பு</button>
+            <button class="chip" onclick="quickAsk('வங்கி இணைப்புகள் காட்டு')">தமிழ்: வங்கி</button>
+            <button class="chip" onclick="quickAsk('What legal sections apply here?')">Legal Check</button>
+          </div>
+
+          <details style="margin-top:14px;">
+            <summary style="cursor:pointer; color:var(--accent-hi); font-size:12px; font-weight:600;">Deeper Checks &amp; Guided Workflows (Patterns, CGNAT IP, Cross-Case)</summary>
+            <div style="padding-top:12px;">
+              <div class="row" style="margin-bottom:10px;">
+                <button class="secondary sm" onclick="loadAnalyticsPanel('summary')">Case Summary</button>
+                <button class="secondary sm" onclick="loadAnalyticsPanel('patterns')">Telecom &amp; Bank Patterns</button>
+                <button class="secondary sm" onclick="loadAnalyticsPanel('correlations')">IP / CGNAT</button>
+                <button class="secondary sm" onclick="loadAnalyticsPanel('cross')">Cross-Case Links</button>
+              </div>
+              <div class="row">
+                <input id="wf-phone" style="width:170px;" value="9876543210" />
+                <button class="sm" onclick="runWorkflow('profile_suspect')">Workflow: Profile Suspect</button>
+                <button class="secondary sm" onclick="runWorkflow('trace_bank_trail')">Workflow: Bank Trail</button>
+              </div>
+              <div id="analytics-output" style="margin-top:12px;"></div>
+            </div>
+          </details>
+        </div>
+
+        <!-- LIVE INTERACTIVE ENTITY GRAPH -->
+        <aside class="graph-panel">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+            <div>
+              <div style="font-weight:700; font-size:13px;">Entity Link Graph</div>
+              <div class="mono">Click any node to profile</div>
+            </div>
+            <button class="ghost sm" onclick="refreshEntityGraph()">↻</button>
+          </div>
+          <svg id="entity-svg" class="graph-svg" viewBox="0 0 360 320"></svg>
+          <div class="row" style="margin-top:8px; justify-content:space-between;">
+            <span class="badge ok">● Suspect / Phone</span>
+            <span class="badge warn">● Bank / UPI</span>
+          </div>
+        </aside>
       </div>
     </div>
 
-    <!-- STEP 4: REPORTS, NOTICES & BSA 63 -->
+    <!-- STEP 4: DOCUMENTS & BSA 63 -->
     <div id="step-docs" class="hidden">
       <div class="grid-cards">
         <div class="card">
           <h3 class="card-title">Case Report (PDF + DOCX)</h3>
-          <p class="card-desc">Includes case number, source file names, SHA-256 hashes, and the official extract disclaimer.</p>
-          <button onclick="genReport()">Generate Case Report</button>
+          <p class="card-desc">Unicode Tamil+English PDF &amp; DOCX with source file SHA-256 hashes and extract disclaimer.</p>
+          <button onclick="genReport()">Generate Report</button>
         </div>
-
         <div class="card">
           <h3 class="card-title">BSA §63(4) Certificate Draft</h3>
-          <p class="card-desc">Pre-fills file names &amp; SHA-256 hashes for Part A (Custodian) &amp; Part B (Expert). Confirm format with Legal Cell.</p>
+          <p class="card-desc">Pre-filled Part A (Custodian) &amp; Part B (Expert) draft with SHA-256 manifest.</p>
           <button onclick="genBsa63()">Generate §63(4) Draft</button>
         </div>
-
         <div class="card">
           <h3 class="card-title">Official Notice (DOCX)</h3>
-          <p class="card-desc">Letter to telecom/bank nodal officer (omits internal file hashes &amp; extract disclaimer).</p>
+          <p class="card-desc">Clean operator/bank notice (omits internal hashes &amp; extract disclaimer).</p>
           <label>Recipient</label><input id="d-org" value="Bharti Airtel Ltd" />
-          <label>Target Number / Account</label><input id="d-target" value="+919123456780" />
+          <label>Target</label><input id="d-target" value="+919123456780" />
           <label>Period</label><input id="d-range" value="2026-12-01 to 2026-12-15" />
           <button style="margin-top:10px;" onclick="genNotice()">Generate Notice</button>
         </div>
-
         <div class="card">
           <h3 class="card-title">Email Draft (.TXT)</h3>
-          <p class="card-desc">Plain-text draft only. The app never sends emails automatically.</p>
+          <p class="card-desc">Plain-text draft only. Zero automated email transmission.</p>
           <label>To</label><input id="e-to" value="nodal.tn@airtel.example" />
           <label>Subject</label><input id="e-subj" value="Urgent Preservation Request" />
-          <label>Message</label><textarea id="e-body" rows="2">Kindly preserve CDR/IPDR records for +919123456780.</textarea>
+          <label>Body</label><textarea id="e-body" rows="2">Kindly preserve CDR/IPDR records for +919123456780.</textarea>
           <button style="margin-top:10px;" onclick="genEmail()">Create .TXT Draft</button>
         </div>
       </div>
 
       <div class="card">
-        <h3 class="card-title">Generated Documents (Versioned)</h3>
+        <h3 class="card-title">Versioned Output Vault</h3>
         <div id="docs-list"></div>
       </div>
     </div>
@@ -465,24 +560,26 @@
 
   <!-- 5. ADMIN CONSOLE -->
   <section id="admin-view" class="hidden">
-    <div class="info-box">
-      <strong>Administrator Console:</strong> Manage accounts, verify the tamper-evident audit log, anonymise exports, and install offline AI model updates. (Administrators cannot view case chats or parse evidence.)
-    </div>
-
     <div class="card">
-      <div class="row" style="border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px;">
-        <button class="secondary sm" onclick="switchAdminTab('audit')">1. Audit Log</button>
-        <button class="secondary sm" onclick="switchAdminTab('users')">2. User Accounts</button>
-        <button class="secondary sm" onclick="switchAdminTab('anon')">3. Anonymise &amp; Export</button>
-        <button class="secondary sm" onclick="switchAdminTab('models')">4. Offline AI Models</button>
+      <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+        <div>
+          <h2 class="card-title">Administrator Console</h2>
+          <div class="mono">RBAC ENFORCED: CASE CHATS &amp; EVIDENCE PARSING BLOCKED (403)</div>
+        </div>
+        <div class="row">
+          <button class="secondary sm" onclick="switchAdminTab('audit')">Audit &amp; Ed25519</button>
+          <button class="secondary sm" onclick="switchAdminTab('users')">Users</button>
+          <button class="secondary sm" onclick="switchAdminTab('anon')">Anonymiser</button>
+          <button class="secondary sm" onclick="switchAdminTab('models')">Model Packs</button>
+        </div>
       </div>
 
       <div id="adm-tab-audit">
         <div class="row">
-          <button onclick="loadAudit()">Refresh Log</button>
-          <button class="secondary" onclick="verifyChain()">Verify Tamper Integrity</button>
-          <button class="secondary" onclick="signCheckpoint()">Sign Checkpoint (Ed25519)</button>
-          <button class="secondary" onclick="exportAudit('CSV')">Download CSV</button>
+          <button onclick="loadAudit()">Refresh</button>
+          <button class="secondary" onclick="verifyChain()">Verify Hash + Ed25519</button>
+          <button class="secondary" onclick="signCheckpoint()">Sign Checkpoint</button>
+          <button class="secondary" onclick="exportAudit('CSV')">Export CSV</button>
           <span id="chain-status"></span>
         </div>
         <div class="table-wrap"><div id="audit-table"></div></div>
@@ -491,40 +588,52 @@
       <div id="adm-tab-users" class="hidden">
         <div class="row">
           <input id="nu-user" placeholder="Username" style="width:150px;" />
-          <input id="nu-name" placeholder="Full Name" style="width:200px;" />
+          <input id="nu-name" placeholder="Full Name" style="width:190px;" />
           <input id="nu-pass" type="password" placeholder="Password (min 8)" style="width:160px;" />
-          <select id="nu-role" style="width:120px;"><option value="IO">IO</option><option value="ADMIN">ADMIN</option></select>
-          <button onclick="createUser()">Add User</button>
+          <select id="nu-role" style="width:110px;"><option value="IO">IO</option><option value="ADMIN">ADMIN</option></select>
+          <button onclick="createUser()">Create User</button>
         </div>
         <div class="table-wrap"><div id="users-table"></div></div>
       </div>
 
       <div id="adm-tab-anon" class="hidden">
-        <p class="card-desc">Automatically redacts personal details before manual review and export to the development team.</p>
         <div class="row">
           <select id="anon-case" style="width:280px;"></select>
-          <button onclick="previewAnon()">Preview Redacted Data</button>
+          <button onclick="previewAnon()">Preview PII Redaction</button>
         </div>
         <div id="anon-preview-box" style="margin-top:12px;"></div>
       </div>
 
       <div id="adm-tab-models" class="hidden">
         <div class="row">
-          <input id="mp-path" style="flex:1;" placeholder="/path/to/modelpack_folder_or_tar" />
-          <button onclick="installModel()">Install &amp; Verify Package</button>
+          <input id="mp-path" style="flex:1;" placeholder="/path/to/modelpack" />
+          <button onclick="installModel()">Install &amp; Verify SHA-256</button>
         </div>
         <div class="table-wrap"><div id="models-table"></div></div>
       </div>
     </div>
   </section>
-  <!-- SOURCE CITATION DRAWER -->
+
+  <!-- SOURCE RECORD DRAWER -->
   <div id="source-drawer-backdrop" class="drawer-backdrop hidden" onclick="if(event.target===this) closeSourceDrawer()">
     <div class="drawer">
-      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-        <h3 style="margin:0;" id="drawer-title">Source Record</h3>
-        <button class="secondary sm" onclick="closeSourceDrawer()">Close ✕</button>
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <h3 style="margin:0; font-size:15px;" id="drawer-title">Source Record</h3>
+        <button class="ghost sm" onclick="closeSourceDrawer()">Close ✕</button>
       </div>
-      <div id="drawer-body" class="muted">Loading source record...</div>
+      <div id="drawer-body" class="muted">Loading...</div>
+    </div>
+  </div>
+
+  <!-- COMMAND PALETTE (Cmd+K) -->
+  <div id="cmd-backdrop" class="cmd-backdrop hidden" onclick="if(event.target===this) closeCmd()">
+    <div class="cmd-box">
+      <div class="mono" style="margin-bottom:6px;">QUICK INVESTIGATIVE ACTIONS</div>
+      <button class="cmd-item" onclick="closeCmd(); quickAsk('Profile 9876543210')"><span>Profile Primary Suspect (9876543210)</span><span class="mono">Chat</span></button>
+      <button class="cmd-item" onclick="closeCmd(); quickAsk('Correlate calls with bank transactions within 60 min')"><span>Correlate Calls ↔ Bank (±60m UTC)</span><span class="mono">Analytics</span></button>
+      <button class="cmd-item" onclick="closeCmd(); loadAnalyticsPanel('correlations'); goStep('chat', document.querySelectorAll('.nav-tab')[2]);"><span>Run CGNAT IP Correlation Scan</span><span class="mono">IPDR</span></button>
+      <button class="cmd-item" onclick="closeCmd(); genBsa63(); goStep('docs', document.querySelectorAll('.nav-tab')[3]);"><span>Draft BSA §63(4) Evidence Certificate</span><span class="mono">Legal</span></button>
+      <button class="cmd-item" onclick="closeCmd(); toggleLang()"><span>Switch Language (English / தமிழ்)</span><span class="mono">i18n</span></button>
     </div>
   </div>
 </main>
@@ -532,36 +641,26 @@
 <script>
 const I18N = {
   en: {
-    appTitle: "AI Investigation Assistant", appSub: "100% Offline Local Desktop · Evidence Read-Only",
-    offlineReady: "Offline & Ready", lockBtn: "Lock Screen", logoutBtn: "Sign Out", langBtn: "தமிழ்",
-    loginTitle: "Sign In to Start", loginDesc: "All case files, chats, and reports stay strictly on this computer.",
-    username: "Username", password: "Password", signIn: "Sign In",
-    welcomeTitle: "Welcome, Investigating Officer.",
-    welcomeDesc: "Open an existing case on the left, or register a new case on the right to link your evidence folder.",
-    myCases: "My Cases", myCasesDesc: "Select a case to view its files, chat history, and generated notices.",
-    newCase: "+ Start a New Case", newCaseDesc: "Each case links to one dedicated evidence folder on your computer or drive.",
-    createCaseBtn: "Create Case & Open", allCases: "All Cases",
-    s1Title: "Evidence Files", s1Sub: "Link folder & import",
-    s2Title: "Scanned Docs", s2Sub: "Tamil + English OCR",
-    s3Title: "AI Chatbot", s3Sub: "Ask, analyse & links",
-    s4Title: "Reports & Notices", s4Sub: "Letters, drafts & BSA §63",
-    s1Heading: "Step 1: Link Evidence Folder & Import Records", send: "Ask"
+    appTitle: "ByteCraft Investigation OS", appSub: "127.0.0.1 LOOPBACK · ZERO CLOUD EGRESS",
+    lockBtn: "Lock", logoutBtn: "Sign Out", langBtn: "தமிழ்",
+    loginTitle: "Authenticate Workspace", loginDesc: "All records, AI inference, and audit chains run strictly on this machine.",
+    username: "Username", password: "Password", signIn: "Enter Workspace →",
+    myCases: "Active Case Dockets", myCasesDesc: "Select a case to open its AI assistant, link graph, and evidence.",
+    newCase: "+ Register New Case", newCaseDesc: "Each case binds to one read-only evidence folder.",
+    createCaseBtn: "Create & Open Case →", allCases: "All Cases",
+    s1Title: "Evidence Intake", s2Title: "OCR (eng+tam)", s3Title: "AI Chat & Graph", s4Title: "Reports & BSA §63",
+    s1Heading: "Read-Only Evidence Folder & Integrity Verification", send: "Ask →"
   },
   ta: {
-    appTitle: "AI விசாரணை உதவியாளர்", appSub: "100% ஆஃப்லைன் கணினி பயன்பாடு · ஆதாரங்கள் பாதுகாப்பானவை",
-    offlineReady: "ஆஃப்லைன் தயார்", lockBtn: "திரையைப் பூட்டு", logoutBtn: "வெளியேறு", langBtn: "English",
-    loginTitle: "உள்நுழையவும்", loginDesc: "அனைத்து வழக்குக் கோப்புகளும் உரையாடல்களும் உங்கள் கணினியிலேயே இருக்கும்.",
-    username: "பயனர் பெயர்", password: "கடவுச்சொல்", signIn: "உள்நுழை",
-    welcomeTitle: "வணக்கம், விசாரணை அதிகாரி.",
-    welcomeDesc: "இடதுபுறத்தில் உள்ள வழக்கைத் திறக்கவும் அல்லது வலதுபுறத்தில் புதிய வழக்கை உருவாக்கவும்.",
-    myCases: "எனது வழக்குகள்", myCasesDesc: "கோப்புகள், உரையாடல் மற்றும் ஆவணங்களைப் பார்க்க ஒரு வழக்கைத் தேர்ந்தெடுக்கவும்.",
-    newCase: "+ புதிய வழக்கு", newCaseDesc: "ஒவ்வொரு வழக்கும் ஒரு ஆதாரக் கோப்புறையுடன் மட்டுமே இணைக்கப்படும்.",
-    createCaseBtn: "வழக்கை உருவாக்கித் திற", allCases: "அனைத்து வழக்குகள்",
-    s1Title: "ஆதாரக் கோப்புகள்", s1Sub: "கோப்புறை இணைப்பு",
-    s2Title: "ஸ்கேன் ஆவணங்கள்", s2Sub: "தமிழ் + ஆங்கில OCR",
-    s3Title: "AI உரையாடல்", s3Sub: "கேள்வி & தடயங்கள்",
-    s4Title: "அறிக்கை & நோட்டீஸ்", s4Sub: "கடிதம் & BSA §63",
-    s1Heading: "படி 1: ஆதாரக் கோப்புறையை இணைத்துப் பதிவேற்றவும்", send: "கேள்"
+    appTitle: "பைட்கிராஃப்ட் விசாரணை தளம்", appSub: "100% ஆஃப்லைன் · பாதுகாப்பான உள்ளூர் அமைப்பு",
+    lockBtn: "பூட்டு", logoutBtn: "வெளியேறு", langBtn: "English",
+    loginTitle: "உள்நுழையவும்", loginDesc: "அனைத்து வழக்குத் தரவும் உங்கள் கணினியிலேயே இருக்கும்.",
+    username: "பயனர் பெயர்", password: "கடவுச்சொல்", signIn: "உள்நுழை →",
+    myCases: "வழக்குகள்", myCasesDesc: "AI உதவியாளர் மற்றும் ஆதாரங்களைத் திறக்க ஒரு வழக்கைத் தேர்ந்தெடுக்கவும்.",
+    newCase: "+ புதிய வழக்கு", newCaseDesc: "ஒவ்வொரு வழக்கும் ஒரு படிக்க-மட்டும் கோப்புறையுடன் இணைக்கப்படும்.",
+    createCaseBtn: "உருவாக்கித் திற →", allCases: "அனைத்து வழக்குகள்",
+    s1Title: "ஆதார சேகரிப்பு", s2Title: "OCR (தமிழ்+ஆங்)", s3Title: "AI உரையாடல் & வரைபடம்", s4Title: "அறிக்கை & BSA §63",
+    s1Heading: "படி 1: படிக்க-மட்டும் ஆதாரக் கோப்புறை", send: "கேள் →"
   }
 };
 
@@ -569,17 +668,13 @@ let lang = "en", token = null, currentUser = null, activeCase = null, activeSess
 
 function toggleLang() {
   lang = lang === "en" ? "ta" : "en";
-  document.querySelectorAll("[data-i18n]").forEach(el => {
-    const k = el.dataset.i18n;
-    if (I18N[lang][k]) el.textContent = I18N[lang][k];
-  });
+  document.querySelectorAll("[data-i18n]").forEach(el => { const k = el.dataset.i18n; if (I18N[lang][k]) el.textContent = I18N[lang][k]; });
   document.getElementById("lang-btn").textContent = I18N[lang].langBtn;
 }
-
-function fillDemo(u, p) {
-  document.getElementById("login-user").value = u;
-  document.getElementById("login-pass").value = p;
-}
+function fillDemo(u, p) { document.getElementById("login-user").value = u; document.getElementById("login-pass").value = p; }
+function openCmd() { document.getElementById("cmd-backdrop").classList.remove("hidden"); }
+function closeCmd() { document.getElementById("cmd-backdrop").classList.add("hidden"); }
+document.addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (activeCase) openCmd(); } });
 
 async function api(path, opts = {}) {
   const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
@@ -593,39 +688,30 @@ async function api(path, opts = {}) {
 }
 
 function showView(v) {
-  ["login-view", "lock-view", "io-home-view", "io-case-view", "admin-view"].forEach(id =>
-    document.getElementById(id).classList.add("hidden")
-  );
+  ["login-view", "lock-view", "io-home-view", "io-case-view", "admin-view"].forEach(id => document.getElementById(id).classList.add("hidden"));
   document.getElementById(v + "-view").classList.remove("hidden");
   const authed = v !== "login" && v !== "lock";
   document.getElementById("lock-btn").classList.toggle("hidden", !authed);
   document.getElementById("logout-btn").classList.toggle("hidden", !authed);
+  document.getElementById("cmd-btn").classList.toggle("hidden", v !== "io-case");
 }
 
 (async () => {
   const h = await fetch("/api/v1/health").then(r => r.json());
   samplePath = h.sample_evidence_path || "";
-  const badge = document.getElementById("chat-engine-badge");
-  if (badge) badge.textContent = h.llm_configured ? `Generative AI: ${h.active_model_version}` : "Grounded Tool-Card Mode";
+  document.getElementById("hdr-llm-status").textContent = h.llm_configured ? `OFFLINE · ${h.active_model_version.toUpperCase()}` : "OFFLINE · TOOL-CARD MODE";
+  const b = document.getElementById("chat-engine-badge");
+  if (b) b.textContent = h.llm_configured ? h.active_model_version : "Tool-Card Mode";
 })();
 
 async function login() {
   document.getElementById("login-err").textContent = "";
   try {
-    const res = await api("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        username: document.getElementById("login-user").value,
-        password: document.getElementById("login-pass").value
-      })
-    });
-    token = res.access_token;
-    currentUser = res.user;
-    if (currentUser.role === "ADMIN") { showView("admin"); loadAudit(); }
-    else { showView("io-home"); loadCases(); }
+    const res = await api("/auth/login", { method: "POST", body: JSON.stringify({ username: document.getElementById("login-user").value, password: document.getElementById("login-pass").value }) });
+    token = res.access_token; currentUser = res.user;
+    if (currentUser.role === "ADMIN") { showView("admin"); loadAudit(); } else { showView("io-home"); loadCases(); }
   } catch (e) { document.getElementById("login-err").textContent = e.message; }
 }
-
 async function lockApp() { await api("/auth/lock", { method: "POST" }).catch(() => {}); showView("lock"); }
 async function unlockApp() {
   try {
@@ -634,61 +720,42 @@ async function unlockApp() {
     showView(currentUser.role === "ADMIN" ? "admin" : (activeCase ? "io-case" : "io-home"));
   } catch (e) { document.getElementById("unlock-err").textContent = e.message; }
 }
-async function logout() {
-  await api("/auth/logout", { method: "POST" }).catch(() => {});
-  token = null; currentUser = null; activeCase = null; showView("login");
-}
+async function logout() { await api("/auth/logout", { method: "POST" }).catch(() => {}); token = null; currentUser = null; activeCase = null; showView("login"); }
 
-/* IO Cases */
 async function loadCases() {
   const cases = await api("/cases");
   const el = document.getElementById("cases-list");
-  if (!cases.length) {
-    el.innerHTML = "<p class='muted'>No cases yet. Create your first case on the right →</p>";
-    return;
-  }
+  if (!cases.length) { el.innerHTML = "<p class='muted'>No cases yet. Register one on the right →</p>"; return; }
   el.innerHTML = "";
   cases.forEach(c => {
-    const row = document.createElement("div");
-    row.className = "case-item";
+    const row = document.createElement("div"); row.className = "case-row";
     row.innerHTML = `
       <div>
-        <div style="font-weight:700; font-size:15px;">${c.crime_number}</div>
-        <div class="muted">${c.station}, ${c.district} · ${c.incident_date}</div>
-        <div style="font-size:12px; color:var(--muted); margin-top:2px;">${c.description}</div>
+        <div style="font-weight:700; font-size:14px;">${c.crime_number} <span class="badge ok" style="margin-left:6px;">${c.status}</span></div>
+        <div class="mono" style="margin-top:2px;">${c.station}, ${c.district} · ${c.incident_date}</div>
+        <div class="muted" style="margin-top:2px;">${c.description}</div>
       </div>
       <div class="row">
         <button class="secondary sm" onclick='openCase(${JSON.stringify(c).replace(/'/g, "&#39;")}, "files")'>Files</button>
-        <button onclick='openCase(${JSON.stringify(c).replace(/'/g, "&#39;")}, "chat")'>Open AI Chatbot →</button>
-      </div>
-    `;
+        <button class="sm" onclick='openCase(${JSON.stringify(c).replace(/'/g, "&#39;")}, "chat")'>Open AI Chat →</button>
+      </div>`;
     el.appendChild(row);
   });
 }
 
 async function createCase() {
   try {
-    const c = await api("/cases", {
-      method: "POST",
-      body: JSON.stringify({
-        crime_number: document.getElementById("c-crime").value,
-        incident_date: document.getElementById("c-date").value,
-        station: document.getElementById("c-station").value,
-        district: document.getElementById("c-district").value,
-        description: document.getElementById("c-desc").value
-      })
-    });
+    const c = await api("/cases", { method: "POST", body: JSON.stringify({ crime_number: document.getElementById("c-crime").value, incident_date: document.getElementById("c-date").value, station: document.getElementById("c-station").value, district: document.getElementById("c-district").value, description: document.getElementById("c-desc").value }) });
     openCase(c);
   } catch (e) { alert(e.message); }
 }
-
 function backToCases() { activeCase = null; showView("io-home"); loadCases(); }
 
 async function openCase(c, preferredStep = null) {
   activeCase = c;
   showView("io-case");
   document.getElementById("active-case-title").textContent = `${c.crime_number} — ${c.station}`;
-  document.getElementById("active-case-sub").textContent = `${c.district} · Incident: ${c.incident_date} · ${c.description}`;
+  document.getElementById("active-case-sub").textContent = `${c.district} · Incident ${c.incident_date} · ${c.description}`;
   document.getElementById("folder-input").value = c.evidence_folder_path || "";
   document.getElementById("folder-input").disabled = !!c.evidence_folder_path;
   document.getElementById("bind-btn").classList.toggle("hidden", !!c.evidence_folder_path);
@@ -697,297 +764,276 @@ async function openCase(c, preferredStep = null) {
 
   await refreshFiles();
   await loadDocs();
-  const hasParsed = scannedFiles.some(f => f.status === "PARSED" || f.status === "PARTIAL_ERROR" || f.status === "OCR_APPROVED");
+  const hasParsed = scannedFiles.some(f => ["PARSED", "PARTIAL_ERROR", "OCR_APPROVED"].includes(f.status));
   const targetStep = preferredStep || (hasParsed ? "chat" : "files");
-  const btnMap = { files: 0, ocr: 1, chat: 2, docs: 3 };
-  goStep(targetStep, document.querySelectorAll(".step-btn")[btnMap[targetStep] || 0]);
+  const idxMap = { files: 0, ocr: 1, chat: 2, docs: 3 };
+  goStep(targetStep, document.querySelectorAll(".nav-tab")[idxMap[targetStep] || 0]);
 
   const sessions = await api(`/cases/${c.id}/chat/sessions`);
   activeSessionId = sessions.length ? sessions[0].id : (await api(`/cases/${c.id}/chat/sessions`, { method: "POST" })).id;
   await loadMessages();
+  refreshEntityGraph();
 }
 
 function goStep(step, btn) {
   ["files", "ocr", "chat", "docs"].forEach(s => document.getElementById("step-" + s).classList.add("hidden"));
   document.getElementById("step-" + step).classList.remove("hidden");
-  document.querySelectorAll(".step-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
 }
 
-/* Step 1: Files */
 function useSampleFolder() { document.getElementById("folder-input").value = samplePath; }
 async function pickFolder() {
-  try {
-    const r = await api("/system/pick-folder", { method: "POST" });
-    if (r.folder_path) document.getElementById("folder-input").value = r.folder_path;
-  } catch (e) { alert(e.message); }
+  try { const r = await api("/system/pick-folder", { method: "POST" }); if (r.folder_path) document.getElementById("folder-input").value = r.folder_path; }
+  catch (e) { alert(e.message); }
 }
-function setIntakeBusy(busy) { document.getElementById("intake-progress").classList.toggle("hidden", !busy); }
+function setIntakeBusy(b) { document.getElementById("intake-progress").classList.toggle("hidden", !b); }
 async function bindFolder() {
   setIntakeBusy(true);
   try {
-    activeCase = await api(`/cases/${activeCase.id}/folder`, {
-      method: "POST",
-      body: JSON.stringify({ evidence_folder_path: document.getElementById("folder-input").value, evidence_drive_label: "Local Drive" })
-    });
+    activeCase = await api(`/cases/${activeCase.id}/folder`, { method: "POST", body: JSON.stringify({ evidence_folder_path: document.getElementById("folder-input").value, evidence_drive_label: "Local Drive" }) });
     document.getElementById("folder-input").disabled = true;
-    document.getElementById("bind-btn").classList.add("hidden");
-    document.getElementById("browse-btn").classList.add("hidden");
-    document.getElementById("sample-btn").classList.add("hidden");
+    ["bind-btn", "browse-btn", "sample-btn"].forEach(id => document.getElementById(id).classList.add("hidden"));
     await scanFolder();
   } catch (e) { alert(e.message); } finally { setIntakeBusy(false); }
 }
-
 async function scanFolder() {
   setIntakeBusy(true);
-  try {
-    await api(`/cases/${activeCase.id}/scan`, { method: "POST" });
-    await refreshFiles();
-  } catch (e) { alert(e.message); } finally { setIntakeBusy(false); }
+  try { await api(`/cases/${activeCase.id}/scan`, { method: "POST" }); await refreshFiles(); }
+  catch (e) { alert(e.message); } finally { setIntakeBusy(false); }
 }
 
 function friendlyStatus(st) {
-  if (st === "PARSED" || st === "OCR_APPROVED") return `<span class="badge ok">Imported ✓</span>`;
-  if (st === "PARTIAL_ERROR") return `<span class="badge warn">Imported (with skipped rows)</span>`;
-  if (st === "NEEDS_OCR") return `<span class="badge warn">Needs OCR (Step 2)</span>`;
-  if (st === "OCR_PENDING_REVIEW") return `<span class="badge warn">OCR Needs Review</span>`;
-  if (st === "TAMPER_WARNING") return `<span class="badge err">Hash Changed!</span>`;
-  if (st === "READY") return `<span class="badge">Ready to Import</span>`;
-  return `<span class="badge neutral">${st}</span>`;
+  if (st === "PARSED" || st === "OCR_APPROVED") return `<span class="badge ok">VERIFIED ✓</span>`;
+  if (st === "PARTIAL_ERROR") return `<span class="badge warn">IMPORTED (SKIPPED ROWS)</span>`;
+  if (st === "NEEDS_OCR" || st === "OCR_PENDING_REVIEW") return `<span class="badge warn">NEEDS OCR</span>`;
+  if (st === "TAMPER_WARNING") return `<span class="badge err">HASH MISMATCH</span>`;
+  return `<span class="badge">${st}</span>`;
 }
 
 async function refreshFiles() {
   scannedFiles = await api(`/cases/${activeCase.id}/files`);
+  document.getElementById("kpi-files").textContent = scannedFiles.length;
+  const totalRows = scannedFiles.reduce((a, f) => a + (f.rows_accepted || 0), 0);
+  document.getElementById("kpi-rows").textContent = totalRows.toLocaleString();
+  const tamper = scannedFiles.some(f => f.status === "TAMPER_WARNING");
+  const kpiHash = document.getElementById("kpi-hash");
+  kpiHash.textContent = tamper ? "ALERT!" : (scannedFiles.length ? "VERIFIED ✓" : "READY");
+  kpiHash.style.color = tamper ? "#fca5a5" : "var(--accent-hi)";
+
   const wrap = document.getElementById("files-table-wrap");
   const empty = document.getElementById("files-empty");
   const parseBtn = document.getElementById("parse-btn");
-  if (!scannedFiles.length) {
-    wrap.classList.add("hidden"); empty.classList.remove("hidden"); parseBtn.classList.add("hidden");
-    return;
-  }
+  if (!scannedFiles.length) { wrap.classList.add("hidden"); empty.classList.remove("hidden"); parseBtn.classList.add("hidden"); return; }
   empty.classList.add("hidden"); wrap.classList.remove("hidden"); parseBtn.classList.remove("hidden");
   document.getElementById("files-tbody").innerHTML = scannedFiles.map(f => `
     <tr>
       <td><input type="checkbox" class="fchk" value="${f.id}" ${f.detected_format === 'CSV' || f.detected_format === 'XLSX' ? 'checked' : ''} style="width:auto;" /></td>
-      <td>
-        <div style="font-weight:600;">${f.file_name}</div>
-        <details><summary>Integrity Hash</summary><div class="muted" style="word-break:break-all;">SHA-256: ${f.sha256_raw}</div></details>
-      </td>
-      <td><strong>${f.effective_record_type.replace('_', ' ')}</strong> <span class="muted">(${f.detected_format})</span></td>
-      <td>${f.source_timezone}</td>
+      <td><div style="font-weight:600;">${f.file_name}</div><div class="mono">sha256: ${f.sha256_raw.slice(0, 14)}…</div></td>
+      <td><strong>${f.effective_record_type.replace('_', ' ')}</strong> <span class="mono">(${f.detected_format})</span></td>
+      <td class="mono">${f.source_timezone}</td>
       <td>${friendlyStatus(f.status)}</td>
-      <td>${f.rows_accepted} ok${f.rows_rejected ? ` · <span style="color:var(--warn)">${f.rows_rejected} skipped</span>` : ''}</td>
-    </tr>
-  `).join("");
+      <td class="mono">${f.rows_accepted} ok${f.rows_rejected ? ` / ${f.rows_rejected} rej` : ''}</td>
+    </tr>`).join("");
 }
 
 async function parseConfirmed() {
   const ids = [...document.querySelectorAll(".fchk:checked")].map(el => el.value);
   if (!ids.length) return alert("Select at least one file.");
-  document.getElementById("parse-msg").textContent = "Importing & verifying hashes...";
+  setIntakeBusy(true);
   const res = await api(`/cases/${activeCase.id}/parse`, { method: "POST", body: JSON.stringify({ file_ids: ids, confirmed: true }) });
-  const totalOk = res.summaries.reduce((a, s) => a + (s.rows_accepted || 0), 0);
-  document.getElementById("parse-msg").textContent = `Done — ${totalOk} records imported safely.`;
+  setIntakeBusy(false);
+  document.getElementById("parse-msg").textContent = `Imported ${res.summaries.reduce((a, s) => a + (s.rows_accepted || 0), 0)} verified records.`;
   await refreshFiles();
+  refreshEntityGraph();
 }
 
-/* Step 2: OCR */
 async function runOcrSelected() {
   const ids = scannedFiles.filter(f => f.status === 'NEEDS_OCR' || f.detected_format === 'IMAGE' || f.detected_format.startsWith('PDF_')).map(f => f.id);
-  if (!ids.length) return alert("No scanned PDF or image files found in this case.");
-  document.getElementById("ocr-results").innerHTML = "<p class='muted'>Running local Tamil + English OCR...</p>";
+  if (!ids.length) return alert("No scanned PDF or image files found.");
+  document.getElementById("ocr-results").innerHTML = "<p class='muted'>Running local Tesseract eng+tam OCR...</p>";
   await api(`/cases/${activeCase.id}/ocr/run`, { method: "POST", body: JSON.stringify({ file_ids: ids, languages: "eng+tam" }) });
-  await refreshFiles();
-  await loadAllOcrPages();
+  await refreshFiles(); await loadAllOcrPages();
 }
-
 async function loadAllOcrPages() {
   const ocrFiles = scannedFiles.filter(f => f.detected_format === 'IMAGE' || f.detected_format === 'PDF_SCANNED' || f.detected_format === 'PDF_MIXED');
   let html = "";
   for (const f of ocrFiles) {
     const pages = await api(`/cases/${activeCase.id}/ocr/files/${f.id}/pages`);
     pages.forEach(p => {
-      html += `
-        <div class="card" style="background:var(--surface-2); margin-bottom:12px;">
-          <div class="row" style="justify-content:space-between;">
-            <strong>${f.file_name} — Page ${p.page_no}</strong>
-            <span class="badge ${p.needs_review ? 'warn' : 'ok'}">${p.output_label} · Confidence ${p.page_confidence}%</span>
-          </div>
-          <pre style="white-space:pre-wrap; background:#fff; padding:10px; border-radius:6px; border:1px solid var(--border); font-family:inherit; margin:10px 0;">${p.extracted_text}</pre>
-          ${(p.flagged_fields || []).filter(ff => ff.review_status === 'FLAGGED').map(ff => `
-            <div class="row" style="margin-top:6px;">
-              <span class="badge warn">Low confidence (${ff.confidence}%): "${ff.raw_value}"</span>
-              <button class="sm" onclick="approveOcr('${ff.id}')">Approve Word</button>
-            </div>
-          `).join("")}
-        </div>`;
+      html += `<div class="card" style="background:var(--bg); margin-bottom:10px;"><div class="row" style="justify-content:space-between;"><strong>${f.file_name} · Page ${p.page_no}</strong><span class="badge ${p.needs_review ? 'warn' : 'ok'}">${p.output_label} · ${p.page_confidence}%</span></div><pre style="white-space:pre-wrap; margin:10px 0; font-family:var(--mono); font-size:12px;">${p.extracted_text}</pre>${
+        (p.flagged_fields || []).filter(ff => ff.review_status === 'FLAGGED').map(ff => `<div class="row" style="margin-top:6px;"><span class="badge warn">"${ff.raw_value}" (${ff.confidence}%)</span><button class="sm" onclick="approveOcr('${ff.id}')">Approve</button></div>`).join("")
+      }</div>`;
     });
   }
-  document.getElementById("ocr-results").innerHTML = html || "<p class='muted'>No scanned documents processed yet.</p>";
+  document.getElementById("ocr-results").innerHTML = html || "<p class='muted'>No OCR pages processed yet.</p>";
+}
+async function approveOcr(fid) { await api(`/cases/${activeCase.id}/ocr/fields/${fid}/review`, { method: "PATCH", body: JSON.stringify({ action: "APPROVE" }) }); await loadAllOcrPages(); await refreshFiles(); }
+
+/* Interactive SVG Entity Graph */
+async function refreshEntityGraph() {
+  const svg = document.getElementById("entity-svg");
+  if (!activeCase || !svg) return;
+  try {
+    const freq = await api(`/cases/${activeCase.id}/analytics/frequency?top_n=5`);
+    const corr = await api(`/cases/${activeCase.id}/analytics/correlations?window_minutes=60`);
+    const contactRows = (freq.tool_cards[0] || {}).rows || [];
+    const bankRows = (corr.call_bank.tool_cards[0] || {}).rows || [];
+
+    if (!contactRows.length) {
+      svg.innerHTML = `<text x="180" y="160" text-anchor="middle" fill="#71717a" font-size="12" font-family="monospace">Import CDR/Bank to render graph</text>`;
+      return;
+    }
+
+    const cx = 180, cy = 160;
+    let markup = "";
+    const nodes = [];
+    contactRows.slice(0, 4).forEach((r, idx) => {
+      const angle = (-Math.PI * 0.78) + idx * (Math.PI * 0.52);
+      nodes.push({ x: cx + Math.cos(angle) * 112, y: cy + Math.sin(angle) * 98, label: String(r[1]).slice(-10), sub: `${r[2]} calls`, kind: "phone", query: `Profile ${r[1]}` });
+    });
+    const seenCp = new Set();
+    bankRows.forEach(r => {
+      const cp = String(r[4] || "");
+      if (cp && !seenCp.has(cp) && seenCp.size < 2) {
+        seenCp.add(cp);
+        const angle = (Math.PI * 0.35) + (seenCp.size - 1) * (Math.PI * 0.45);
+        nodes.push({ x: cx + Math.cos(angle) * 115, y: cy + Math.sin(angle) * 98, label: cp.slice(0, 12), sub: String(r[3]), kind: "bank", query: "Correlate calls with bank transactions within 60 min" });
+      }
+    });
+
+    nodes.forEach(n => {
+      const stroke = n.kind === "phone" ? "rgba(16,185,129,0.45)" : "rgba(245,158,11,0.45)";
+      markup += `<line x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}" stroke="${stroke}" stroke-width="2" />`;
+    });
+
+    // Center hub
+    markup += `<g class="graph-node" onclick="quickAsk('Profile 9876543210')">
+      <circle cx="${cx}" cy="${cy}" r="30" fill="#18181b" stroke="#10b981" stroke-width="2.5" />
+      <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="#34d399" font-size="10" font-weight="700" font-family="monospace">PRIMARY</text>
+      <text x="${cx}" y="${cy + 11}" text-anchor="middle" fill="#fafafa" font-size="9.5" font-family="monospace">CASE HUB</text>
+    </g>`;
+
+    nodes.forEach(n => {
+      const stroke = n.kind === "phone" ? "#10b981" : "#f59e0b";
+      const fillTxt = n.kind === "phone" ? "#34d399" : "#fcd34d";
+      markup += `<g class="graph-node" onclick="quickAsk('${n.query.replace(/'/g, '')}')">
+        <circle cx="${n.x}" cy="${n.y}" r="24" fill="#111114" stroke="${stroke}" stroke-width="2" />
+        <text x="${n.x}" y="${n.y - 2}" text-anchor="middle" fill="${fillTxt}" font-size="9.5" font-weight="700" font-family="monospace">${n.label}</text>
+        <text x="${n.x}" y="${n.y + 10}" text-anchor="middle" fill="#a1a1aa" font-size="8.5" font-family="monospace">${n.sub}</text>
+      </g>`;
+    });
+
+    svg.innerHTML = markup;
+  } catch { /* ignore when empty */ }
 }
 
-async function approveOcr(fieldId) {
-  await api(`/cases/${activeCase.id}/ocr/fields/${fieldId}/review`, { method: "PATCH", body: JSON.stringify({ action: "APPROVE" }) });
-  await loadAllOcrPages();
-  await refreshFiles();
-}
-
-/* Step 3: Chat & Analytics */
 function renderCardHtml(c) {
   if (c.card_type === "kv_summary") {
-    return `<div style="margin-top:10px;"><strong style="font-size:13px;">${c.title}</strong><div class="table-wrap"><table><tbody>${
-      c.rows.map(r => `<tr><th style="width:210px;">${r.label}</th><td>${r.value}</td></tr>`).join("")
-    }</tbody></table></div></div>`;
+    return `<div style="margin-top:10px;"><div class="mono" style="color:var(--accent-hi); margin-bottom:4px;">${c.title}</div><div class="table-wrap"><table><tbody>${c.rows.map(r => `<tr><th style="width:200px;">${r.label}</th><td>${r.value}</td></tr>`).join("")}</tbody></table></div></div>`;
   }
-  return `<div style="margin-top:10px;"><strong style="font-size:13px;">${c.title}</strong><div class="table-wrap"><table><thead><tr>${
-    c.columns.map(col => `<th>${col}</th>`).join("")
-  }</tr></thead><tbody>${
-    c.rows.map(r => `<tr>${r.map(v => `<td>${v ?? ''}</td>`).join("")}</tr>`).join("")
-  }</tbody></table></div></div>`;
+  return `<div style="margin-top:10px;"><div class="mono" style="color:var(--accent-hi); margin-bottom:4px;">${c.title}</div><div class="table-wrap"><table><thead><tr>${c.columns.map(col => `<th>${col}</th>`).join("")}</tr></thead><tbody>${c.rows.map(r => `<tr>${r.map(v => `<td>${v ?? ''}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
 }
+
+function _extractTarget(cards, params) {
+  for (const p of (params || [])) if (p.phone_norm || p.phone_raw) return p.phone_norm || p.phone_raw;
+  const m = JSON.stringify(cards || []).match(/91[6-9]\d{9}/);
+  return m ? m[0] : "";
+}
+function coworkDraftNotice(t) { if (t) document.getElementById("d-target").value = "+" + t.replace(/^\+/, ""); goStep("docs", document.querySelectorAll(".nav-tab")[3]); }
+function coworkDraftEmail(t) { if (t) { document.getElementById("e-subj").value = `Urgent Preservation Request — ${t}`; document.getElementById("e-body").value = `With reference to ${activeCase.crime_number}, kindly preserve CDR/IPDR/CAF records for +${t.replace(/^\+/, "")}.`; } goStep("docs", document.querySelectorAll(".nav-tab")[3]); }
+
+async function openSourceDrawer(fileId, fileName, rowNo, pageNo) {
+  document.getElementById("source-drawer-backdrop").classList.remove("hidden");
+  document.getElementById("drawer-title").textContent = `${fileName} · ${rowNo ? 'Row ' + rowNo : 'Page ' + pageNo}`;
+  document.getElementById("drawer-body").innerHTML = "<p class='muted'>Loading...</p>";
+  try {
+    const res = await api(`/cases/${activeCase.id}/files/${fileId}/source-preview?${rowNo ? 'row_no=' + rowNo : 'page_no=' + pageNo}`);
+    let html = `<div class="mono" style="margin-bottom:10px;">Type: ${res.file.effective_record_type} · TZ: ${res.file.source_timezone}<br/>SHA-256: <span style="word-break:break-all;">${res.file.sha256_raw}</span></div>`;
+    if (pageNo && res.rows.length) {
+      const p = res.rows[0];
+      html += `<span class="badge ok">${p.output_label} · ${p.page_confidence}%</span><pre style="white-space:pre-wrap; background:var(--bg); padding:10px; border-radius:8px; border:1px solid var(--border); margin-top:8px;">${p.extracted_text}</pre>`;
+    } else if (res.rows.length) {
+      html += `<div class="table-wrap"><table><thead><tr><th>Row</th><th>Raw Source Record</th></tr></thead><tbody>${res.rows.map(r => `<tr class="${r.source_row_no === rowNo ? 'highlight-row' : ''}"><td class="mono">${r.source_row_no}</td><td>${Object.entries(r.raw_row_json || {}).map(([k, v]) => `<span class="mono">${k}:</span> ${v}`).join(" · ")}</td></tr>`).join("")}</tbody></table></div>`;
+    }
+    document.getElementById("drawer-body").innerHTML = html;
+  } catch (e) { document.getElementById("drawer-body").innerHTML = `<p style="color:#fca5a5;">${e.message}</p>`; }
+}
+function closeSourceDrawer() { document.getElementById("source-drawer-backdrop").classList.add("hidden"); }
 
 async function loadMessages() {
   const msgs = await api(`/cases/${activeCase.id}/chat/sessions/${activeSessionId}/messages`);
   const log = document.getElementById("chat-log");
   log.innerHTML = "";
   if (!msgs.length) {
-    log.innerHTML = `<div class="muted" style="text-align:center; padding:40px 20px;">
-      Ask any question about this case in <strong>English, தமிழ், or Tanglish</strong>.<br/>
-      Every fact is backed by verified records from Step 1.
-    </div>`;
+    log.innerHTML = `<div class="muted" style="text-align:center; padding:48px 20px;">Ask in <strong>English, தமிழ், or Tanglish</strong>, or click any node in the Entity Link Graph →</div>`;
     return;
   }
-  msgs.forEach(m => renderMessage(m.role, m.content_text, m.tool_cards_json || [], m.citations_json || [], m.legal_advisory_applied));
+  msgs.forEach(m => renderMessage(m.role, m.content_text, m.tool_cards_json || [], m.citations_json || [], m.legal_advisory_applied, m.executed_params_json || []));
 }
-
-function _extractTargetFromCards(cards, params) {
-  for (const p of (params || [])) {
-    if (p.phone_norm || p.phone_raw) return p.phone_norm || p.phone_raw;
-  }
-  const m = JSON.stringify(cards || []).match(/91[6-9]\d{9}/);
-  return m ? m[0] : "";
-}
-
-function coworkDraftNotice(target) {
-  if (target) document.getElementById("d-target").value = "+" + target.replace(/^\+/, "");
-  goStep("docs", document.querySelectorAll(".step-btn")[3]);
-  document.getElementById("d-org").focus();
-}
-
-function coworkDraftEmail(target) {
-  if (target) {
-    document.getElementById("e-subj").value = `Urgent Preservation Request — ${target}`;
-    document.getElementById("e-body").value = `With reference to ${activeCase.crime_number}, kindly preserve CDR/IPDR/CAF records for +${target.replace(/^\+/, "")}.`;
-  }
-  goStep("docs", document.querySelectorAll(".step-btn")[3]);
-  document.getElementById("e-to").focus();
-}
-
-async function openSourceDrawer(fileId, fileName, rowNo, pageNo) {
-  document.getElementById("source-drawer-backdrop").classList.remove("hidden");
-  document.getElementById("drawer-title").textContent = `${fileName} — ${rowNo ? 'Row ' + rowNo : 'Page ' + pageNo}`;
-  document.getElementById("drawer-body").innerHTML = "<p class='muted'>Loading original record...</p>";
-  try {
-    const qs = rowNo ? `row_no=${rowNo}` : `page_no=${pageNo}`;
-    const res = await api(`/cases/${activeCase.id}/files/${fileId}/source-preview?${qs}`);
-    let html = `<div class="muted" style="margin-bottom:10px;">Type: <strong>${res.file.effective_record_type}</strong> · TZ: ${res.file.source_timezone}<br/>SHA-256: <span style="word-break:break-all;">${res.file.sha256_raw}</span></div>`;
-    if (pageNo && res.rows.length) {
-      const p = res.rows[0];
-      html += `<span class="badge ok">${p.output_label} · Confidence ${p.page_confidence}%</span><pre style="white-space:pre-wrap; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid var(--border); margin-top:8px;">${p.extracted_text}</pre>`;
-    } else if (res.rows.length) {
-      html += `<div class="table-wrap"><table><thead><tr><th>Row</th><th>Source Data</th></tr></thead><tbody>${
-        res.rows.map(r => `<tr class="${r.source_row_no === rowNo ? 'highlight-row' : ''}"><td>${r.source_row_no}</td><td>${Object.entries(r.raw_row_json || {}).map(([k,v]) => `<strong>${k}:</strong> ${v}`).join(" · ")}</td></tr>`).join("")
-      }</tbody></table></div>`;
-    } else {
-      html += "<p class='muted'>No preview rows found.</p>";
-    }
-    document.getElementById("drawer-body").innerHTML = html;
-  } catch (e) {
-    document.getElementById("drawer-body").innerHTML = `<p style="color:var(--err);">${e.message}</p>`;
-  }
-}
-function closeSourceDrawer() { document.getElementById("source-drawer-backdrop").classList.add("hidden"); }
 
 function renderMessage(role, text, cards, cites, legalFlag, params = []) {
   const log = document.getElementById("chat-log");
   if (log.children.length === 1 && log.children[0].classList.contains("muted")) log.innerHTML = "";
-  const div = document.createElement("div");
-  div.className = "bubble " + role;
-  if (role === "user") {
-    div.textContent = text;
-  } else {
+  const div = document.createElement("div"); div.className = "bubble " + role;
+  if (role === "user") { div.textContent = text; }
+  else {
     let html = "";
     if (legalFlag) html += `<div class="advisory-box">⚖ <strong>Advisory only</strong> — subject to verification by the Legal Cell.</div>`;
-    html += `<div class="ai-prose" style="white-space:pre-wrap;">${text}</div>`;
-    html += `<div class="ai-cards">${(cards || []).map(renderCardHtml).join("")}</div>`;
+    html += `<div class="ai-prose" style="white-space:pre-wrap;">${text}</div><div class="ai-cards">${(cards || []).map(renderCardHtml).join("")}</div>`;
     if (cites && cites.length) {
-      html += `<div class="cite-row">${cites.slice(0, 8).map(x => `<button type="button" class="cite-pill" onclick="openSourceDrawer('${x.file_id}', '${(x.file_name || '').replace(/'/g, '')}', ${x.row_no || 'null'}, ${x.page_no || 'null'})">[${x.token}] ${x.file_name} · ${x.row_no ? 'Row ' + x.row_no : 'Page ' + x.page_no}</button>`).join("")}</div>`;
+      html += `<div class="cite-row">${cites.slice(0, 8).map(x => `<button type="button" class="cite-pill" onclick="openSourceDrawer('${x.file_id}', '${(x.file_name || '').replace(/'/g, '')}', ${x.row_no || 'null'}, ${x.page_no || 'null'})">[${x.token}] ${x.file_name}·R${x.row_no || x.page_no}</button>`).join("")}</div>`;
     }
-    const target = _extractTargetFromCards(cards, params);
+    const t = _extractTarget(cards, params);
     if ((cards || []).length) {
-      html += `<div class="cowork-bar"><span class="muted">Next Action:</span><button class="secondary sm" onclick="coworkDraftNotice('${target}')">Draft Notice →</button><button class="secondary sm" onclick="coworkDraftEmail('${target}')">Draft Email (.TXT) →</button></div>`;
+      html += `<div class="cowork-bar"><span class="mono">COWORK:</span><button class="secondary sm" onclick="coworkDraftNotice('${t}')">Draft Notice →</button><button class="secondary sm" onclick="coworkDraftEmail('${t}')">Draft Email →</button></div>`;
     }
     div.innerHTML = html;
   }
-  log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
+  log.appendChild(div); log.scrollTop = log.scrollHeight;
   return div;
 }
 
 async function sendChat() {
   const input = document.getElementById("chat-input");
-  const msg = input.value.trim();
-  if (!msg || !activeCase) return;
-  input.value = "";
-  renderMessage("user", msg);
-
-  const bubble = renderMessage("assistant", "Analysing case records...", [], [], false, []);
-  const proseEl = bubble.querySelector(".ai-prose");
-  const cardsEl = bubble.querySelector(".ai-cards");
+  const msg = input.value.trim(); if (!msg || !activeCase) return;
+  input.value = ""; renderMessage("user", msg);
+  const bubble = renderMessage("assistant", "Querying PostgreSQL...", [], [], false, []);
+  const proseEl = bubble.querySelector(".ai-prose"), cardsEl = bubble.querySelector(".ai-cards");
 
   const res = await fetch(`/api/v1/cases/${activeCase.id}/chat/sessions/${activeSessionId}/messages/stream`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-    body: JSON.stringify({ message: msg })
+    method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify({ message: msg })
   });
   if (res.status === 423) { showView("lock"); return; }
-
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "", streamedText = "", meta = null;
+  const reader = res.body.getReader(), decoder = new TextDecoder();
+  let buf = "", streamedText = "";
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     buf += decoder.decode(value, { stream: true });
-    const parts = buf.split("\n\n");
-    buf = parts.pop() || "";
+    const parts = buf.split("\n\n"); buf = parts.pop() || "";
     for (const part of parts) {
       const lines = part.split("\n");
-      const evLine = lines.find(l => l.startsWith("event:"));
-      const dataLine = lines.find(l => l.startsWith("data:"));
-      if (!evLine || !dataLine) continue;
-      const ev = evLine.slice(6).trim();
-      const payload = JSON.parse(dataLine.slice(5).trim());
+      const evL = lines.find(l => l.startsWith("event:")), dL = lines.find(l => l.startsWith("data:"));
+      if (!evL || !dL) continue;
+      const ev = evL.slice(6).trim(), payload = JSON.parse(dL.slice(5).trim());
       if (ev === "tool_cards") {
-        meta = payload;
         cardsEl.innerHTML = (payload.tool_cards || []).map(renderCardHtml).join("");
-        proseEl.textContent = payload.refusal_triggered ? "" : "Generating grounded explanation...";
+        proseEl.textContent = payload.refusal_triggered ? "" : "Streaming grounded explanation...";
         if (payload.citations && payload.citations.length) {
           const cr = document.createElement("div"); cr.className = "cite-row";
-          cr.innerHTML = payload.citations.slice(0, 8).map(x => `<button type="button" class="cite-pill" onclick="openSourceDrawer('${x.file_id}', '${(x.file_name || '').replace(/'/g, '')}', ${x.row_no || 'null'}, ${x.page_no || 'null'})">[${x.token}] ${x.file_name} · ${x.row_no ? 'Row ' + x.row_no : 'Page ' + x.page_no}</button>`).join("");
+          cr.innerHTML = payload.citations.slice(0, 8).map(x => `<button type="button" class="cite-pill" onclick="openSourceDrawer('${x.file_id}', '${(x.file_name || '').replace(/'/g, '')}', ${x.row_no || 'null'}, ${x.page_no || 'null'})">[${x.token}] ${x.file_name}·R${x.row_no || x.page_no}</button>`).join("");
           bubble.appendChild(cr);
         }
-        const target = _extractTargetFromCards(payload.tool_cards, payload.executed_params);
+        const t = _extractTarget(payload.tool_cards, payload.executed_params);
         if ((payload.tool_cards || []).length) {
           const cw = document.createElement("div"); cw.className = "cowork-bar";
-          cw.innerHTML = `<span class="muted">Next Action:</span><button class="secondary sm" onclick="coworkDraftNotice('${target}')">Draft Notice →</button><button class="secondary sm" onclick="coworkDraftEmail('${target}')">Draft Email (.TXT) →</button>`;
+          cw.innerHTML = `<span class="mono">COWORK:</span><button class="secondary sm" onclick="coworkDraftNotice('${t}')">Draft Notice →</button><button class="secondary sm" onclick="coworkDraftEmail('${t}')">Draft Email →</button>`;
           bubble.appendChild(cw);
         }
-      } else if (ev === "token") {
-        streamedText += payload.token;
-        proseEl.textContent = streamedText;
-      } else if (ev === "done") {
+      } else if (ev === "token") { streamedText += payload.token; proseEl.textContent = streamedText; }
+      else if (ev === "done") {
         proseEl.textContent = payload.content;
         if (payload.legal_advisory_applied && !bubble.querySelector(".advisory-box")) {
           const adv = document.createElement("div"); adv.className = "advisory-box";
@@ -1004,132 +1050,45 @@ function quickAsk(q) { document.getElementById("chat-input").value = q; sendChat
 async function loadAnalyticsPanel(kind) {
   const out = document.getElementById("analytics-output");
   if (kind === "summary") { const r = await api(`/cases/${activeCase.id}/analytics/summary`); out.innerHTML = r.tool_cards.map(renderCardHtml).join(""); }
-  else if (kind === "patterns") { const r = await api(`/cases/${activeCase.id}/analytics/patterns`); out.innerHTML = [...r.telecom.tool_cards, ...r.financial.tool_cards].map(renderCardHtml).join("") || "<p class='muted'>No patterns flagged.</p>"; }
-  else if (kind === "correlations") { const r = await api(`/cases/${activeCase.id}/analytics/correlations`); out.innerHTML = [...r.call_bank.tool_cards, ...r.ip_cgnat.tool_cards].map(renderCardHtml).join("") || "<p class='muted'>No correlations found.</p>"; }
+  else if (kind === "patterns") { const r = await api(`/cases/${activeCase.id}/analytics/patterns`); out.innerHTML = [...r.telecom.tool_cards, ...r.financial.tool_cards].map(renderCardHtml).join("") || "<p class='muted'>No patterns.</p>"; }
+  else if (kind === "correlations") { const r = await api(`/cases/${activeCase.id}/analytics/correlations`); out.innerHTML = [...r.call_bank.tool_cards, ...r.ip_cgnat.tool_cards].map(renderCardHtml).join("") || "<p class='muted'>No correlations.</p>"; }
   else if (kind === "cross") {
     const r = await api(`/cases/${activeCase.id}/cross-case-links`);
-    if (!r.links.length) { out.innerHTML = "<p class='muted'>No matching numbers, IMEIs, IPs, or accounts found in your other cases.</p>"; return; }
-    out.innerHTML = `<div class="info-box">${r.disclaimer}</div>` + renderCardHtml({
-      card_type: "table", title: "Matches Across Your Other Cases",
-      columns: ["Type", "Value", "This Case File", "Other Case", "Other Case File", "Role"],
-      rows: r.links.map(l => [l.entity_type, l.display_value, `${l.source_file_name} (Row ${l.source_row_no || l.source_page_no})`, l.linked_crime_number, `${l.linked_file_name} (Row ${l.linked_row_no || l.linked_page_no})`, l.linked_role_hint])
-    });
+    out.innerHTML = r.links.length ? renderCardHtml({ card_type: "table", title: "Cross-Case Common Entities", columns: ["Type", "Value", "Source", "Other Case", "Role"], rows: r.links.map(l => [l.entity_type, l.display_value, l.source_file_name, l.linked_crime_number, l.linked_role_hint]) }) : "<p class='muted'>No cross-case links.</p>";
   }
 }
-
 async function runWorkflow(wfName) {
-  const res = await api(`/cases/${activeCase.id}/workflows/run`, {
-    method: "POST",
-    body: JSON.stringify({ workflow_name: wfName, params: { phone: document.getElementById("wf-phone").value } })
-  });
-  document.getElementById("analytics-output").innerHTML = `
-    <div class="advisory-box">
-      <strong>Guided Workflow Complete — Awaiting Your Approval:</strong>
-      Suggested action: <strong>${(res.draft_actions_json[0] || {}).action_type || 'Review'}</strong> for <strong>${(res.draft_actions_json[0] || {}).suggested_target || ''}</strong>.
-      Nothing is issued until you generate a notice in Step 4.
-    </div>
-  ` + (res.steps_output_json || []).flatMap(s => s.tool_cards || []).map(renderCardHtml).join("");
+  const res = await api(`/cases/${activeCase.id}/workflows/run`, { method: "POST", body: JSON.stringify({ workflow_name: wfName, params: { phone: document.getElementById("wf-phone").value } }) });
+  document.getElementById("analytics-output").innerHTML = `<div class="advisory-box">Workflow <strong>${res.workflow_name}</strong> paused in <strong>${res.status}</strong> — awaiting IO approval.</div>` + (res.steps_output_json || []).flatMap(s => s.tool_cards || []).map(renderCardHtml).join("");
 }
 
-/* Step 4: Docs */
 async function loadDocs() {
   const docs = await api(`/cases/${activeCase.id}/documents`);
+  document.getElementById("kpi-docs").textContent = docs.length;
   const el = document.getElementById("docs-list");
   if (!docs.length) { el.innerHTML = "<p class='muted'>No documents generated yet.</p>"; return; }
-  el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Title</th><th>Type</th><th>Format</th><th>Version</th><th>Action</th></tr></thead><tbody>${
-    docs.map(d => `<tr>
-      <td><strong>${d.title}</strong></td>
-      <td>${d.doc_category.replaceAll('_', ' ')}</td>
-      <td><span class="badge">${d.format}</span></td>
-      <td>v${d.version_num}</td>
-      <td><button class="secondary sm" onclick="downloadDoc('${d.id}')">Download</button></td>
-    </tr>`).join("")
-  }</tbody></table></div>`;
+  el.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Title</th><th>Category</th><th>Format</th><th>Version</th><th>Action</th></tr></thead><tbody>${docs.map(d => `<tr><td><strong>${d.title}</strong></td><td class="mono">${d.doc_category}</td><td><span class="badge ok">${d.format}</span></td><td class="mono">v${d.version_num}</td><td><button class="secondary sm" onclick="downloadDoc('${d.id}')">Download</button></td></tr>`).join("")}</tbody></table></div>`;
 }
-async function downloadDoc(docId) {
-  const res = await fetch(`/api/v1/cases/${activeCase.id}/documents/${docId}/download`, { headers: { "Authorization": "Bearer " + token } });
-  const blob = await res.blob();
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "case_document";
-  a.click();
-}
+async function downloadDoc(id) { const res = await fetch(`/api/v1/cases/${activeCase.id}/documents/${id}/download`, { headers: { "Authorization": "Bearer " + token } }); const b = await res.blob(); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "document"; a.click(); }
 async function genReport() { await api(`/cases/${activeCase.id}/documents/report`, { method: "POST", body: JSON.stringify({ title: "Investigation Case Report" }) }); await loadDocs(); }
 async function genNotice() { await api(`/cases/${activeCase.id}/documents/notice`, { method: "POST", body: JSON.stringify({ recipient_org: document.getElementById("d-org").value, subject: "Request for Certified CDR / CAF", target_identifier: document.getElementById("d-target").value, date_range: document.getElementById("d-range").value }) }); await loadDocs(); }
 async function genEmail() { await api(`/cases/${activeCase.id}/documents/email-draft`, { method: "POST", body: JSON.stringify({ recipient_email: document.getElementById("e-to").value, subject: document.getElementById("e-subj").value, body: document.getElementById("e-body").value }) }); await loadDocs(); }
-async function genBsa63() {
-  const ids = scannedFiles.map(f => f.id);
-  if (!ids.length) return alert("Scan evidence files in Step 1 first.");
-  await api(`/cases/${activeCase.id}/documents/bsa63-draft`, { method: "POST", body: JSON.stringify({ file_ids: ids, part_a_custodian_name: currentUser.display_name, part_a_designation: "Investigating Officer" }) });
-  await loadDocs();
-}
+async function genBsa63() { const ids = scannedFiles.map(f => f.id); if (!ids.length) return alert("Scan files first."); await api(`/cases/${activeCase.id}/documents/bsa63-draft`, { method: "POST", body: JSON.stringify({ file_ids: ids, part_a_custodian_name: currentUser.display_name, part_a_designation: "Investigating Officer" }) }); await loadDocs(); }
 
 /* Admin */
-function switchAdminTab(name) {
-  ["audit", "users", "anon", "models"].forEach(t => document.getElementById("adm-tab-" + t).classList.add("hidden"));
-  document.getElementById("adm-tab-" + name).classList.remove("hidden");
-  if (name === "users") loadUsers();
-  if (name === "anon") loadAdminCasesMeta();
-  if (name === "models") loadModels();
-}
-async function loadAudit() {
-  const rows = await api("/admin/audit-log?limit=100");
-  document.getElementById("audit-table").innerHTML = `<table><thead><tr><th>#</th><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Computer</th></tr></thead><tbody>${
-    rows.map(r => `<tr><td>${r.id}</td><td>${new Date(r.event_time).toLocaleString()}</td><td>${r.username_snapshot}</td><td>${r.role_snapshot}</td><td><span class="badge neutral">${r.event_type}</span></td><td>${r.computer_name}</td></tr>`).join("")
-  }</tbody></table>`;
-}
-async function verifyChain() {
-  const r = await api("/admin/audit-log/verify");
-  document.getElementById("chain-status").innerHTML = `<span class="badge ${r.is_valid ? 'ok' : 'err'}">${r.is_valid ? 'Integrity Verified ✓' : 'Tamper Detected!'} (${r.entries_checked} entries, ${r.checkpoints_checked} signed checkpoints)</span>`;
-}
-async function signCheckpoint() {
-  const r = await api("/admin/audit-log/checkpoints/sign", { method: "POST" });
-  alert("Signed checkpoint #" + r.checkpoint.id + "\nSaved to: " + r.anchor_receipt_path);
-  await verifyChain();
-}
-async function exportAudit(fmt) {
-  const res = await fetch("/api/v1/admin/audit-log/export", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify({ format: fmt }) });
-  const blob = await res.blob(); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "audit_export." + fmt.toLowerCase(); a.click();
-}
-async function loadUsers() {
-  const users = await api("/admin/users");
-  document.getElementById("users-table").innerHTML = `<table><thead><tr><th>Username</th><th>Full Name</th><th>Role</th><th>Status</th></tr></thead><tbody>${users.map(u => `<tr><td>${u.username}</td><td>${u.display_name}</td><td>${u.role}</td><td>${u.is_active ? 'Active' : 'Disabled'}</td></tr>`).join("")}</tbody></table>`;
-}
-async function createUser() {
-  await api("/admin/users", { method: "POST", body: JSON.stringify({ username: document.getElementById("nu-user").value, display_name: document.getElementById("nu-name").value, password: document.getElementById("nu-pass").value, role: document.getElementById("nu-role").value }) });
-  await loadUsers();
-}
-async function loadAdminCasesMeta() {
-  const cs = await api("/admin/cases-meta");
-  document.getElementById("anon-case").innerHTML = cs.map(c => `<option value="${c.id}">${c.crime_number} — ${c.station}</option>`).join("");
-}
-async function previewAnon() {
-  const res = await api("/admin/anonymise/preview", { method: "POST", body: JSON.stringify({ case_id: document.getElementById("anon-case").value }) });
-  lastAnonPreviewId = res.preview_id;
-  document.getElementById("anon-preview-box").innerHTML = `
-    <div class="advisory-box">${res.manual_review_warning}</div>
-    <div class="table-wrap"><table><thead><tr><th>Source</th><th>Redacted Text</th></tr></thead><tbody>${
-      res.redacted_items.map(i => `<tr><td>${i.source}</td><td>${i.redacted}</td></tr>`).join("")
-    }</tbody></table></div>
-    <button style="margin-top:10px;" onclick="exportAnon()">Confirm No Personal Data Remains &amp; Export</button>
-  `;
-}
-async function exportAnon() {
-  const res = await api("/admin/anonymise/export", { method: "POST", body: JSON.stringify({ preview_id: lastAnonPreviewId, admin_confirmed_no_pii: true }) });
-  alert("Exported safely to: " + res.file_path);
-}
-async function loadModels() {
-  const ms = await api("/admin/models");
-  document.getElementById("models-table").innerHTML = `<table><thead><tr><th>Model</th><th>Version</th><th>License</th><th>Active</th><th>Action</th></tr></thead><tbody>${ms.map(m => `<tr><td>${m.name}</td><td>${m.version}</td><td>${m.license}</td><td>${m.is_active ? '<span class="badge ok">Active</span>' : 'Inactive'}</td><td><button class="sm" onclick="activateModel('${m.id}')">Activate</button></td></tr>`).join("")}</tbody></table>`;
-}
-async function installModel() {
-  await api("/admin/models/install", { method: "POST", body: JSON.stringify({ package_path: document.getElementById("mp-path").value }) });
-  await loadModels();
-}
-async function activateModel(id) {
-  await api(`/admin/models/${id}/activate`, { method: "POST" });
-  await loadModels();
-}
+function switchAdminTab(name) { ["audit", "users", "anon", "models"].forEach(t => document.getElementById("adm-tab-" + t).classList.add("hidden")); document.getElementById("adm-tab-" + name).classList.remove("hidden"); if (name === "users") loadUsers(); if (name === "anon") loadAdminCasesMeta(); if (name === "models") loadModels(); }
+async function loadAudit() { const rows = await api("/admin/audit-log?limit=100"); document.getElementById("audit-table").innerHTML = `<table><thead><tr><th>#</th><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Host</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${r.id}</td><td class="mono">${new Date(r.event_time).toLocaleString()}</td><td>${r.username_snapshot}</td><td class="mono">${r.role_snapshot}</td><td><span class="badge">${r.event_type}</span></td><td class="mono">${r.computer_name}</td></tr>`).join("")}</tbody></table>`; }
+async function verifyChain() { const r = await api("/admin/audit-log/verify"); document.getElementById("chain-status").innerHTML = `<span class="badge ${r.is_valid ? 'ok' : 'err'}">${r.is_valid ? 'VERIFIED ✓' : 'BROKEN'} (${r.entries_checked} rows · ${r.checkpoints_checked} Ed25519)</span>`; }
+async function signCheckpoint() { const r = await api("/admin/audit-log/checkpoints/sign", { method: "POST" }); alert("Signed checkpoint #" + r.checkpoint.id); await verifyChain(); }
+async function exportAudit(fmt) { const res = await fetch("/api/v1/admin/audit-log/export", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify({ format: fmt }) }); const b = await res.blob(); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "audit_export." + fmt.toLowerCase(); a.click(); }
+async function loadUsers() { const u = await api("/admin/users"); document.getElementById("users-table").innerHTML = `<table><thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Active</th></tr></thead><tbody>${u.map(x => `<tr><td class="mono">${x.username}</td><td>${x.display_name}</td><td class="mono">${x.role}</td><td>${x.is_active}</td></tr>`).join("")}</tbody></table>`; }
+async function createUser() { await api("/admin/users", { method: "POST", body: JSON.stringify({ username: document.getElementById("nu-user").value, display_name: document.getElementById("nu-name").value, password: document.getElementById("nu-pass").value, role: document.getElementById("nu-role").value }) }); await loadUsers(); }
+async function loadAdminCasesMeta() { const cs = await api("/admin/cases-meta"); document.getElementById("anon-case").innerHTML = cs.map(c => `<option value="${c.id}">${c.crime_number} — ${c.station}</option>`).join(""); }
+async function previewAnon() { const r = await api("/admin/anonymise/preview", { method: "POST", body: JSON.stringify({ case_id: document.getElementById("anon-case").value }) }); lastAnonPreviewId = r.preview_id; document.getElementById("anon-preview-box").innerHTML = `<div class="advisory-box">${r.manual_review_warning}</div><div class="table-wrap"><table><thead><tr><th>Source</th><th>Redacted</th></tr></thead><tbody>${r.redacted_items.map(i => `<tr><td class="mono">${i.source}</td><td>${i.redacted}</td></tr>`).join("")}</tbody></table></div><button style="margin-top:10px;" onclick="exportAnon()">Confirm &amp; Export</button>`; }
+async function exportAnon() { const r = await api("/admin/anonymise/export", { method: "POST", body: JSON.stringify({ preview_id: lastAnonPreviewId, admin_confirmed_no_pii: true }) }); alert("Exported: " + r.file_path); }
+async function loadModels() { const ms = await api("/admin/models"); document.getElementById("models-table").innerHTML = `<table><thead><tr><th>Model</th><th>Version</th><th>License</th><th>Active</th><th>Action</th></tr></thead><tbody>${ms.map(m => `<tr><td>${m.name}</td><td class="mono">${m.version}</td><td>${m.license}</td><td>${m.is_active ? '<span class="badge ok">ACTIVE</span>' : 'INACTIVE'}</td><td><button class="sm" onclick="activateModel('${m.id}')">Activate</button></td></tr>`).join("")}</tbody></table>`; }
+async function installModel() { await api("/admin/models/install", { method: "POST", body: JSON.stringify({ package_path: document.getElementById("mp-path").value }) }); await loadModels(); }
+async function activateModel(id) { await api(`/admin/models/${id}/activate`, { method: "POST" }); await loadModels(); }
 </script>
 </body>
 </html>
