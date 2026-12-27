@@ -9,6 +9,15 @@
 [![Database](https://img.shields.io/badge/PostgreSQL-16%2B%20Append--Only%20Audit-1D4ED8?style=for-the-badge)](#)
 [![Local LLM](https://img.shields.io/badge/Local%20LLM-Qwen3--8B%20(Ollama)-0D9488?style=for-the-badge)](#)
 [![OCR](https://img.shields.io/badge/Local%20OCR-Tesseract%205%20(eng%2Btam)-15803D?style=for-the-badge)](#)
+[![Google Drive](https://img.shields.io/badge/Pitch%20%26%20Demo%20Folder-Google%20Drive-0B6E4F?style=for-the-badge&logo=googledrive&logoColor=white)](https://drive.google.com/drive/folders/1McXvkHZ6kA0aczpyUSuJad4bJmDSnSGi)
+
+<p align="center">
+  <strong>Judge Submission Folder (Slides, Docs &amp; Assets):</strong>
+  <a href="https://drive.google.com/drive/folders/1McXvkHZ6kA0aczpyUSuJad4bJmDSnSGi">Open on Google Drive →</a>
+  &nbsp;·&nbsp;
+  <strong>Source Code:</strong>
+  <a href="https://github.com/punit0007x/AI-Investigation-System">github.com/punit0007x/AI-Investigation-System</a>
+</p>
 
 </div>
 
