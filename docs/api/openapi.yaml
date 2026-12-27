@@ -1,0 +1,1243 @@
+openapi: 3.1.0
+info:
+  title: AI Investigation Chat & CoWork System — Local Loopback API
+  version: 1.0.0
+  description: |
+    Local-only loopback API (`127.0.0.1`) serving the cross-platform Tauri v2 desktop shell
+    (Windows, Linux, macOS). No external connections are accepted (Section 16 Security).
+    Every request requires BOTH:
+      1. Ephemeral per-launch daemon handshake header (`X-App-Handshake`).
+      2. Authenticated session Bearer token (except `/auth/login` and `/health`).
+
+    RBAC (FR-1.3) is strictly enforced server-side:
+      - `IO` endpoints return HTTP `403 Forbidden` for `ADMIN`.
+      - `ADMIN` endpoints return HTTP `403 Forbidden` for `IO`.
+      - All data endpoints return HTTP `423 Locked` when session is app-locked (FR-1.4).
+
+servers:
+  - url: http://127.0.0.1:{port}/api/v1
+    description: Local loopback daemon (ephemeral port chosen at app launch)
+    variables:
+      port:
+        default: "49152"
+
+security:
+  - DaemonHandshake: []
+    SessionBearer: []
+
+tags:
+  - name: System
+  - name: Auth
+  - name: Cases
+  - name: Intake & Parsing
+  - name: Jobs
+  - name: OCR (v1.0)
+  - name: Analytics
+  - name: Chat & Memory
+  - name: Documents & Templates
+  - name: Admin — Users
+  - name: Admin — Audit
+  - name: Admin — Anonymiser
+  - name: Admin — Models
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Local daemon health & active model/DB readiness
+      security:
+        - DaemonHandshake: []
+      responses:
+        "200":
+          description: Service status (contains NO case data)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [ok, degraded] }
+                  db_ready: { type: boolean }
+                  llm_ready: { type: boolean }
+                  ocr_ready: { type: boolean }
+                  active_model_version: { type: string, nullable: true }
+                  offline_mode: { type: boolean, const: true }
+
+  # ---------------------------------------------------------------------------
+  # 1. AUTHENTICATION & APP-ONLY INACTIVITY LOCK (FR-1.1 - FR-1.4)
+  # ---------------------------------------------------------------------------
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with username and password (FR-1.1)
+      security:
+        - DaemonHandshake: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, minLength: 1 }
+                password: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Session established
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, user, lock_timeout_min]
+                properties:
+                  access_token: { type: string }
+                  token_type: { type: string, const: bearer }
+                  lock_timeout_min: { type: integer }
+                  user: { $ref: "#/components/schemas/UserProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { description: Account temporarily locked after repeated failures }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current authenticated user profile and session state
+      x-required-role: ANY
+      responses:
+        "200":
+          description: Profile returned
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: "#/components/schemas/UserProfile" }
+                  session_state: { type: string, enum: [ACTIVE, LOCKED] }
+                  lock_timeout_min: { type: integer }
+
+  /auth/lock:
+    post:
+      tags: [Auth]
+      summary: Lock the application screen (app-only, not OS screen) (FR-1.4)
+      x-required-role: ANY
+      responses:
+        "200":
+          description: Session transitioned to LOCKED state
+
+  /auth/unlock:
+    post:
+      tags: [Auth]
+      summary: Unlock a locked application session with current user's password (FR-1.4)
+      x-required-role: ANY
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        "200": { description: Session restored to ACTIVE }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: End active session and invalidate token
+      x-required-role: ANY
+      responses:
+        "204": { description: Logged out }
+
+  # ---------------------------------------------------------------------------
+  # 2. CASE MANAGEMENT & CROSS-CASE ENTITY LINKS (FR-2.1 - FR-2.4)
+  # ---------------------------------------------------------------------------
+  /cases:
+    get:
+      tags: [Cases]
+      summary: List current IO's cases with status and recent activity (FR-2.3)
+      x-required-role: IO
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [ACTIVE, CLOSED, ARCHIVED] }
+      responses:
+        "200":
+          description: Cases owned by authenticated IO
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CaseSummary" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "423": { $ref: "#/components/responses/SessionLocked" }
+
+    post:
+      tags: [Cases]
+      summary: Manually create a new case (FR-2.1)
+      x-required-role: IO
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [crime_number, incident_date, station, district, description]
+              properties:
+                crime_number: { type: string }
+                incident_date: { type: string, format: date }
+                station: { type: string }
+                district: { type: string }
+                description: { type: string }
+      responses:
+        "201":
+          description: Case created (folder linked separately via manual selection)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaseSummary" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Duplicate crime_number for this IO }
+        "423": { $ref: "#/components/responses/SessionLocked" }
+
+  /cases/{case_id}:
+    get:
+      tags: [Cases]
+      summary: Reopen a case with metadata, inventory stats, and summary (FR-2.3)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      responses:
+        "200":
+          description: Case detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaseDetail" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "423": { $ref: "#/components/responses/SessionLocked" }
+
+    patch:
+      tags: [Cases]
+      summary: Update case description or status
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description: { type: string }
+                status: { type: string, enum: [ACTIVE, CLOSED, ARCHIVED] }
+      responses:
+        "200": { description: Updated }
+
+  /cases/{case_id}/folder:
+    post:
+      tags: [Cases]
+      summary: Manually bind exactly one local/external folder (read-only) (FR-2.2, FR-4.2)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [evidence_folder_path]
+              properties:
+                evidence_folder_path: { type: string }
+                evidence_drive_label: { type: string, nullable: true }
+      responses:
+        "200":
+          description: Folder linked (rejected if it overlaps system output root or another case)
+        "409": { description: Folder already assigned to another case or case already has a folder }
+        "422": { description: Invalid, unreadable, or disallowed folder path }
+
+  /cases/{case_id}/cross-case-links:
+    get:
+      tags: [Cases]
+      summary: Find common entities across this IO's other cases with citations (FR-2.4)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - in: query
+          name: entity_types
+          schema:
+            type: array
+            items:
+              type: string
+              enum: [PHONE, IMEI, IMSI, BANK_ACCOUNT, UPI_ID, IP_ADDRESS, NAME, ID_NUMBER]
+      responses:
+        "200":
+          description: Matched entities (NO chat history shared across cases)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CrossCaseLink" }
+
+  # ---------------------------------------------------------------------------
+  # 3. FOLDER SCANNING, INVENTORY & RECORD PARSING (FR-3, FR-4.1-4.2, FR-5)
+  # ---------------------------------------------------------------------------
+  /cases/{case_id}/scan:
+    post:
+      tags: [Intake & Parsing]
+      summary: Scan assigned folder read-only, compute first-read SHA-256, classify files (FR-3.1, FR-4.1, FR-12.6)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      responses:
+        "202":
+          description: Scan job queued (excludes system-managed output folder)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobResponse" }
+
+  /cases/{case_id}/files:
+    get:
+      tags: [Intake & Parsing]
+      summary: Inventory table of scanned files awaiting confirmation or processed (FR-3.2)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      responses:
+        "200":
+          description: File inventory
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CaseFileItem" }
+
+  /cases/{case_id}/files/{file_id}/record-type:
+    patch:
+      tags: [Intake & Parsing]
+      summary: Override misclassified record type before/after parsing (FR-3.4)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - { $ref: "#/components/parameters/FileId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [record_type]
+              properties:
+                record_type:
+                  type: string
+                  enum: [CDR, IPDR, CAF, BANK_STATEMENT, OTHER]
+      responses:
+        "200": { description: Record type override stored and audit-logged }
+
+  /cases/{case_id}/parse:
+    post:
+      tags: [Intake & Parsing]
+      summary: IO confirms subset of files (with source timezone confirmation) for parsing (FR-3.3, FR-5.1-5.6)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file_ids, confirmed]
+              properties:
+                file_ids:
+                  type: array
+                  minItems: 1
+                  items: { type: string, format: uuid }
+                confirmed: { type: boolean, const: true }
+                source_timezones:
+                  type: object
+                  description: Map of file_id -> IANA timezone (e.g. Asia/Kolkata, UTC)
+                  additionalProperties: { type: string }
+                bank_profile_overrides:
+                  type: object
+                  additionalProperties: { type: string }
+      responses:
+        "202":
+          description: Batch parse job queued (re-verifies SHA-256 on read; resumable on restart)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobResponse" }
+
+  /cases/{case_id}/files/{file_id}/import-summary:
+    get:
+      tags: [Intake & Parsing]
+      summary: Rows read, accepted, rejected with reasons, and warnings (FR-5.6)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - { $ref: "#/components/parameters/FileId" }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 100, maximum: 500 }
+        - in: query
+          name: offset
+          schema: { type: integer, default: 0 }
+      responses:
+        "200":
+          description: Import summary and rejection rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  file_id: { type: string, format: uuid }
+                  rows_read: { type: integer }
+                  rows_accepted: { type: integer }
+                  rows_rejected: { type: integer }
+                  warnings: { type: array, items: { type: string } }
+                  rejections:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        source_row_no: { type: integer, nullable: true }
+                        source_page_no: { type: integer, nullable: true }
+                        raw_content: { type: string }
+                        rejection_reason: { type: string }
+
+  /cases/{case_id}/files/{file_id}/source-preview:
+    get:
+      tags: [Intake & Parsing]
+      summary: View original row/page backing a citation (read-only) (FR-5.5, FR-7.3)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - { $ref: "#/components/parameters/FileId" }
+        - in: query
+          name: row_no
+          schema: { type: integer }
+        - in: query
+          name: page_no
+          schema: { type: integer }
+      responses:
+        "200": { description: Provenance record snapshot and surrounding context }
+
+  # ---------------------------------------------------------------------------
+  # 4. RESUMABLE JOBS (Section 16 Reliability)
+  # ---------------------------------------------------------------------------
+  /jobs:
+    get:
+      tags: [Jobs]
+      summary: List active, resumable, and recent jobs for current IO
+      x-required-role: IO
+      parameters:
+        - in: query
+          name: case_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: resumable_only
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Job list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/JobResponse" }
+
+  /jobs/{job_id}/resume:
+    post:
+      tags: [Jobs]
+      summary: Resume an interrupted/failed job from last committed checkpoint (Section 16)
+      x-required-role: IO
+      parameters:
+        - in: path
+          name: job_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "202":
+          description: Job resumed cleanly without duplicating committed rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobResponse" }
+
+  # ---------------------------------------------------------------------------
+  # 5. LOCAL OCR MODULE — v1.0 (Tesseract eng+tam) (FR-6.1 - FR-6.5)
+  # ---------------------------------------------------------------------------
+  /cases/{case_id}/ocr/run:
+    post:
+      tags: [OCR (v1.0)]
+      summary: IO initiates local page-by-page Tesseract (eng+tam) OCR (FR-6.2)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file_ids]
+              properties:
+                file_ids:
+                  type: array
+                  minItems: 1
+                  items: { type: string, format: uuid }
+                languages: { type: string, default: "eng+tam" }
+                min_confidence_override: { type: number, minimum: 0, maximum: 100 }
+      responses:
+        "202":
+          description: Page-by-page OCR job queued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobResponse" }
+
+  /cases/{case_id}/ocr/files/{file_id}/pages:
+    get:
+      tags: [OCR (v1.0)]
+      summary: List OCR pages with confidence scores and labelled extract status (FR-6.2, FR-6.3)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - { $ref: "#/components/parameters/FileId" }
+      responses:
+        "200":
+          description: OCR pages (labelled "processed extract (OCR)")
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/OcrPageItem" }
+
+  /cases/{case_id}/ocr/fields/{field_id}/review:
+    patch:
+      tags: [OCR (v1.0)]
+      summary: Approve or correct a low-confidence flagged OCR field (FR-6.4)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - in: path
+          name: field_id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [APPROVE, EDIT] }
+                verified_value: { type: string }
+                review_note: { type: string }
+      responses:
+        "200": { description: Field marked APPROVED/EDITED and released for analysis/docs }
+
+  # ---------------------------------------------------------------------------
+  # 6. DETERMINISTIC ANALYTICS & CORRELATION (FR-8.1 - FR-8.6)
+  # ---------------------------------------------------------------------------
+  /cases/{case_id}/analytics/number-profile:
+    get:
+      tags: [Analytics]
+      summary: Unified CDR/IPDR/CAF/Bank profile for a phone number (FR-8.1)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - in: query
+          name: phone
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Number profile with citations
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsResponse" }
+
+  /cases/{case_id}/analytics/frequency:
+    get:
+      tags: [Analytics]
+      summary: Top contacts, busiest days, time-window calls, first/last daily, unique/repeat (FR-8.2)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - in: query
+          name: phone
+          schema: { type: string }
+        - in: query
+          name: window_start_hhmm
+          schema: { type: string, example: "02:00" }
+        - in: query
+          name: window_end_hhmm
+          schema: { type: string, example: "04:00" }
+        - in: query
+          name: top_n
+          schema: { type: integer, default: 20, maximum: 100 }
+      responses:
+        "200":
+          description: Deterministic frequency & ranking report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsResponse" }
+
+  /cases/{case_id}/analytics/correlations:
+    get:
+      tags: [Analytics]
+      summary: Match calls↔bank txns (UTC-normalized window) + CGNAT-tiered IP matches (FR-8.3)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - in: query
+          name: window_minutes
+          schema: { type: integer, default: 60, minimum: 1, maximum: 10080 }
+        - in: query
+          name: ip_window_seconds
+          schema: { type: integer, default: 300, minimum: 1, maximum: 86400 }
+      responses:
+        "200":
+          description: |
+            Cross-record correlation results with paired citations.
+            IP matches are tiered: STRONG (IP+port+time), MEDIUM (IP+time),
+            WEAK_CGNAT_AMBIGUOUS (IP only — shared CGNAT warning).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsResponse" }
+
+  /cases/{case_id}/analytics/patterns:
+    get:
+      tags: [Analytics]
+      summary: Telecom (forwarding, night, spikes) & financial (rapid pass-through, round sums) indicators (FR-8.4-8.6)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - in: query
+          name: rapid_minutes
+          schema: { type: integer, default: 120 }
+        - in: query
+          name: round_unit
+          schema: { type: integer, default: 10000 }
+      responses:
+        "200":
+          description: Indicators framed strictly for IO verification (never conclusions of guilt)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsResponse" }
+
+  # ---------------------------------------------------------------------------
+  # 7. CHAT INTERFACE, GUIDANCE, LEGAL & ISOLATED MEMORY (FR-7, 9, 10, 11)
+  # ---------------------------------------------------------------------------
+  /cases/{case_id}/chat/sessions:
+    get:
+      tags: [Chat & Memory]
+      summary: List chat sessions for this case only (FR-11.1, FR-11.3)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      responses:
+        "200": { description: Case-scoped chat sessions }
+    post:
+      tags: [Chat & Memory]
+      summary: Start a new chat session bound to active model version (FR-15.9)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      responses:
+        "201": { description: Session created }
+
+  /cases/{case_id}/chat/sessions/{session_id}/messages:
+    get:
+      tags: [Chat & Memory]
+      summary: Restore full message history for this case session (FR-11.1)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - in: path
+          name: session_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Ordered messages with citations & flags }
+
+    post:
+      tags: [Chat & Memory]
+      summary: Send natural language question (Tamil / English / mixed) (FR-7.1-7.5, FR-9, FR-10, FR-12.1)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - in: path
+          name: session_id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message]
+              properties:
+                message: { type: string, minLength: 1 }
+                explicit_legal_request: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Grounded, verified answer with citations and guardrail flags
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatAssistantReply" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "423": { $ref: "#/components/responses/SessionLocked" }
+
+  # ---------------------------------------------------------------------------
+  # 8. TEMPLATES & VERSIONED DOCUMENT GENERATION (FR-4.3-4.4, FR-12.1-12.6)
+  # ---------------------------------------------------------------------------
+  /templates:
+    get:
+      tags: [Documents & Templates]
+      summary: List reusable templates supplied by the IO (FR-12.2)
+      x-required-role: IO
+      responses:
+        "200": { description: Stored templates }
+    post:
+      tags: [Documents & Templates]
+      summary: Upload & store a reusable document template (DOCX/TXT) (FR-12.2)
+      x-required-role: IO
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, name, doc_category]
+              properties:
+                file: { type: string, format: binary }
+                name: { type: string }
+                doc_category:
+                  type: string
+                  enum: [REPORT, LETTER_TELECOM, LETTER_BANK, EMAIL_DRAFT, BSA_63_CERTIFICATE_DRAFT]
+      responses:
+        "201": { description: Template saved with extracted required placeholders }
+
+  /cases/{case_id}/workflows/run:
+    post:
+      tags: [Chat & Memory]
+      summary: Run a bounded multi-step workflow (stops in AWAITING_IO_APPROVAL; never auto-executes actions)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workflow_name, params]
+              properties:
+                workflow_name:
+                  type: string
+                  enum: [profile_suspect, trace_bank_trail]
+                params: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Bounded workflow completed checks, listed gaps & drafted notices; awaiting IO approval
+
+  /cases/{case_id}/documents/bsa63-draft:
+    post:
+      tags: [Documents & Templates]
+      summary: Generate pre-filled BSA 2023 Section 63(4) Schedule certificate draft (Part A + Part B)
+      description: |
+        Pre-fills file metadata, sizes, acquisition timestamps, and verified SHA-256 raw hashes.
+        Must be signed manually outside the app by custodian (Part A) and qualified expert (Part B).
+        Confirm exact Schedule format with Legal Cell (Pune Bar Association v. UoI, 2026).
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file_ids, part_a_custodian_name, formats]
+              properties:
+                file_ids:
+                  type: array
+                  minItems: 1
+                  items: { type: string, format: uuid }
+                part_a_custodian_name: { type: string }
+                part_a_designation: { type: string }
+                part_a_device_details: { type: object, additionalProperties: true }
+                part_b_expert_name: { type: string }
+                part_b_expert_qualification: { type: string }
+                formats:
+                  type: array
+                  items: { type: string, enum: [PDF, DOCX] }
+      responses:
+        "201":
+          description: BSA §63(4) certificate DRAFT created with verified SHA-256 hashes (not signed)
+
+  /cases/{case_id}/documents/preflight:
+    post:
+      tags: [Documents & Templates]
+      summary: Resolve fields from case data and report any missing mandatory fields BEFORE generating (FR-12.3)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template_id]
+              properties:
+                template_id: { type: string, format: uuid }
+                target_phone: { type: string, nullable: true }
+                target_account: { type: string, nullable: true }
+                supplied_fields: { type: object, additionalProperties: true }
+      responses:
+        "200":
+          description: Resolved & missing mandatory field lists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  resolved_fields: { type: object, additionalProperties: true }
+                  missing_mandatory_fields: { type: array, items: { type: string } }
+                  ready_to_generate: { type: boolean }
+
+  /cases/{case_id}/documents:
+    get:
+      tags: [Documents & Templates]
+      summary: List versioned generated documents for the case (FR-4.4, FR-12.6)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      responses:
+        "200": { description: Document versions with author, timestamp, SHA-256 }
+
+    post:
+      tags: [Documents & Templates]
+      summary: Generate document (creates new version, never overwrites) (FR-4.3, FR-4.4, FR-12.4-12.6)
+      x-required-role: IO
+      parameters: [{ $ref: "#/components/parameters/CaseId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template_id, doc_category, title, formats, supplied_fields]
+              properties:
+                template_id: { type: string, format: uuid }
+                doc_group_id:
+                  type: string
+                  format: uuid
+                  description: Provide to create next immutable version (vN+1)
+                doc_category:
+                  type: string
+                  enum: [REPORT, LETTER_TELECOM, LETTER_BANK, EMAIL_DRAFT, BSA_63_CERTIFICATE_DRAFT]
+                title: { type: string }
+                formats:
+                  type: array
+                  items: { type: string, enum: [PDF, DOCX, TXT] }
+                supplied_fields: { type: object, additionalProperties: true }
+      responses:
+        "201":
+          description: |
+            Document version(s) created in managed output directory and SHA-256 hashed.
+            FR-4.3 enforced automatically:
+              - REPORT includes source filenames, SHA-256 hashes, and exact disclaimer.
+              - LETTER_* / EMAIL_DRAFT omit filenames, hashes, and disclaimer.
+        "422": { description: Missing mandatory fields or unfilled placeholder detected }
+
+  /cases/{case_id}/documents/{doc_id}/download:
+    get:
+      tags: [Documents & Templates]
+      summary: Export generated document file (audit-logged)
+      x-required-role: IO
+      parameters:
+        - { $ref: "#/components/parameters/CaseId" }
+        - in: path
+          name: doc_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Binary file stream (PDF/DOCX) or plain text (TXT)
+
+  # ---------------------------------------------------------------------------
+  # 9. ADMIN-ONLY ENDPOINTS (IO receives 403 Forbidden)
+  # ---------------------------------------------------------------------------
+  /admin/users:
+    get:
+      tags: [Admin — Users]
+      summary: List user accounts
+      x-required-role: ADMIN
+      responses:
+        "200": { description: User accounts list }
+    post:
+      tags: [Admin — Users]
+      summary: Create IO or Administrator account
+      x-required-role: ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, display_name, password, role]
+              properties:
+                username: { type: string }
+                display_name: { type: string }
+                password: { type: string, minLength: 10 }
+                role: { type: string, enum: [IO, ADMIN] }
+                preferred_lang: { type: string, enum: [en, ta] }
+                lock_timeout_min: { type: integer, default: 30 }
+      responses:
+        "201": { description: User created }
+
+  /admin/users/{user_id}:
+    patch:
+      tags: [Admin — Users]
+      summary: Disable/enable user, reset password, or adjust lock timeout
+      x-required-role: ADMIN
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: User updated }
+
+  /admin/audit-log:
+    get:
+      tags: [Admin — Audit]
+      summary: View append-only audit log (NO edit/delete endpoints exist) (FR-13.2, FR-13.3)
+      x-required-role: ADMIN
+      parameters:
+        - in: query
+          name: event_type
+          schema: { type: string }
+        - in: query
+          name: user_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: from_ts
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to_ts
+          schema: { type: string, format: date-time }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 200, maximum: 1000 }
+        - in: query
+          name: offset
+          schema: { type: integer, default: 0 }
+      responses:
+        "200": { description: Paginated audit log entries }
+
+  /admin/audit-log/verify:
+    get:
+      tags: [Admin — Audit]
+      summary: Recompute and verify SHA-256 hash chain across entire audit_log
+      x-required-role: ADMIN
+      responses:
+        "200":
+          description: Chain integrity verification result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  is_valid: { type: boolean }
+                  entries_checked: { type: integer }
+                  first_broken_id: { type: integer, nullable: true }
+                  reason: { type: string }
+
+  /admin/audit-log/checkpoints/sign:
+    post:
+      tags: [Admin — Audit]
+      summary: Sign current audit chain head using OS-Keystore Ed25519 key (external to PostgreSQL)
+      x-required-role: ADMIN
+      responses:
+        "201": { description: Signed checkpoint recorded and printable/JSON off-machine anchor returned }
+
+  /admin/audit-log/export:
+    post:
+      tags: [Admin — Audit]
+      summary: Export audit log to CSV or JSONL with SHA-256 manifest (FR-13.3)
+      x-required-role: ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format]
+              properties:
+                format: { type: string, enum: [CSV, JSONL] }
+                from_ts: { type: string, format: date-time }
+                to_ts: { type: string, format: date-time }
+      responses:
+        "200": { description: Exported audit archive }
+
+  /admin/anonymise/preview:
+    post:
+      tags: [Admin — Anonymiser]
+      summary: Run multi-pass PII redaction and return redacted preview for review (FR-15.6)
+      x-required-role: ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [case_id]
+              properties:
+                case_id: { type: string, format: uuid }
+                include_chat: { type: boolean, default: true }
+                include_sample_records: { type: boolean, default: false }
+                extra_redaction_terms:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200": { description: Preview bundle + redaction counts + residual PII scan status }
+
+  /admin/anonymise/export:
+    post:
+      tags: [Admin — Anonymiser]
+      summary: Export anonymised package after mandatory sign-off & zero-PII gate (FR-15.6)
+      x-required-role: ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [preview_id, admin_confirmed_no_pii]
+              properties:
+                preview_id: { type: string, format: uuid }
+                admin_confirmed_no_pii: { type: boolean, const: true }
+                io_signoff_confirmed: { type: boolean, description: "Recommended dual sign-off policy" }
+                io_signoff_user_id: { type: string, format: uuid }
+      responses:
+        "200": { description: Downloadable anonymised archive }
+        "422": { description: Blocked — residual raw entity/PII token detected }
+
+  /admin/models:
+    get:
+      tags: [Admin — Models]
+      summary: List installed local model releases with SHA-256 & license metadata (FR-15.2, FR-15.9)
+      x-required-role: ADMIN
+      responses:
+        "200": { description: Installed model releases }
+
+  /admin/models/install:
+    post:
+      tags: [Admin — Models]
+      summary: Install an offline signed .modelpack archive after SHA-256 verification (FR-15.8, FR-15.9)
+      x-required-role: ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [package_path]
+              properties:
+                package_path: { type: string }
+      responses:
+        "201": { description: Verified and registered (not yet activated) }
+        "422": { description: SHA-256 checksum or manifest validation failed }
+
+  /admin/models/{model_id}/activate:
+    post:
+      tags: [Admin — Models]
+      summary: Activate (or rollback to) a verified local model release
+      x-required-role: ADMIN
+      parameters:
+        - in: path
+          name: model_id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Model swapped cleanly and logged in audit_log }
+
+components:
+  securitySchemes:
+    DaemonHandshake:
+      type: apiKey
+      in: header
+      name: X-App-Handshake
+    SessionBearer:
+      type: http
+      scheme: bearer
+
+  parameters:
+    CaseId:
+      in: path
+      name: case_id
+      required: true
+      schema: { type: string, format: uuid }
+    FileId:
+      in: path
+      name: file_id
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Unauthorized:
+      description: Missing, invalid, or expired session token / wrong credentials
+    Forbidden:
+      description: Role/ownership policy violation enforced at backend (FR-1.3)
+    NotFound:
+      description: Resource not found or not owned by caller
+    SessionLocked:
+      description: Application screen is locked due to inactivity (FR-1.4); call /auth/unlock
+
+  schemas:
+    UserProfile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        display_name: { type: string }
+        role: { type: string, enum: [IO, ADMIN] }
+        preferred_lang: { type: string, enum: [en, ta] }
+
+    CaseSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        crime_number: { type: string }
+        incident_date: { type: string, format: date }
+        station: { type: string }
+        district: { type: string }
+        status: { type: string, enum: [ACTIVE, CLOSED, ARCHIVED] }
+        evidence_folder_path: { type: string, nullable: true }
+        last_activity_at: { type: string, format: date-time }
+
+    CaseDetail:
+      allOf:
+        - $ref: "#/components/schemas/CaseSummary"
+        - type: object
+          properties:
+            description: { type: string }
+            file_counts:
+              type: object
+              additionalProperties: { type: integer }
+            pending_ocr_reviews: { type: integer }
+            resumable_jobs: { type: integer }
+
+    CaseFileItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        file_name: { type: string }
+        rel_path: { type: string }
+        size_bytes: { type: integer }
+        sha256_raw: { type: string }
+        detected_format: { type: string }
+        detected_record_type: { type: string }
+        user_override_type: { type: string, nullable: true }
+        effective_record_type: { type: string }
+        status: { type: string }
+        skip_reason: { type: string, nullable: true }
+        rows_read: { type: integer }
+        rows_accepted: { type: integer }
+        rows_rejected: { type: integer }
+
+    JobResponse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        case_id: { type: string, format: uuid }
+        job_type: { type: string }
+        status: { type: string }
+        total_items: { type: integer }
+        completed_items: { type: integer }
+        failed_items: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    OcrPageItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        page_no: { type: integer }
+        output_label: { type: string, const: "processed extract (OCR)" }
+        page_confidence: { type: number }
+        needs_review: { type: boolean }
+        flagged_fields:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              field_name: { type: string }
+              raw_value: { type: string }
+              verified_value: { type: string, nullable: true }
+              confidence: { type: number }
+              review_status: { type: string }
+              bbox_json: { type: array, items: { type: number } }
+
+    CrossCaseLink:
+      type: object
+      properties:
+        entity_type: { type: string }
+        display_value: { type: string }
+        source_file_name: { type: string }
+        source_row_no: { type: integer, nullable: true }
+        source_page_no: { type: integer, nullable: true }
+        linked_case_id: { type: string, format: uuid }
+        linked_crime_number: { type: string }
+        linked_file_name: { type: string }
+        linked_row_no: { type: integer, nullable: true }
+        linked_page_no: { type: integer, nullable: true }
+        linked_role_hint: { type: string, nullable: true }
+        any_ocr: { type: boolean }
+
+    Citation:
+      type: object
+      required: [token, case_id, crime_number, file_name]
+      properties:
+        token: { type: string, example: "E1" }
+        case_id: { type: string, format: uuid }
+        crime_number: { type: string }
+        file_id: { type: string, format: uuid }
+        file_name: { type: string }
+        row_no: { type: integer, nullable: true }
+        page_no: { type: integer, nullable: true }
+        is_ocr: { type: boolean }
+        ocr_confidence: { type: number, nullable: true }
+
+    AnalyticsResponse:
+      type: object
+      required: [classification, disclaimer, results, citations]
+      properties:
+        classification: { type: string, const: "INDICATOR_FOR_VERIFICATION" }
+        disclaimer: { type: string }
+        results: { type: object, additionalProperties: true }
+        citations:
+          type: array
+          items: { $ref: "#/components/schemas/Citation" }
+
+    ChatAssistantReply:
+      type: object
+      required: [message_id, content, detected_language, citations, model_version]
+      properties:
+        message_id: { type: integer }
+        content: { type: string }
+        detected_language: { type: string, enum: [en, ta, mixed] }
+        intent: { type: string }
+        refusal_triggered: { type: boolean }
+        legal_advisory_applied: { type: boolean }
+        ocr_source_used: { type: boolean }
+        min_ocr_confidence: { type: number, nullable: true }
+        model_version: { type: string }
+        executed_params:
+          type: array
+          description: Exact tools & parameters executed so IO can catch wrong number/date/tool picks
+          items: { type: object, additionalProperties: true }
+        tool_cards:
+          type: array
+          description: Structured tables/roles rendered directly from SQL/Python (never rewritten by LLM)
+          items: { type: object, additionalProperties: true }
+        citations:
+          type: array
+          items: { $ref: "#/components/schemas/Citation" }
+        cross_case_refs:
+          type: array
+          items: { $ref: "#/components/schemas/CrossCaseLink" }
+        suggested_docgen_action: { type: object, nullable: true }

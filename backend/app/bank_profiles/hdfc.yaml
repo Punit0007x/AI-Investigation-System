@@ -1,0 +1,12 @@
+name: HDFC_STANDARD
+bank_name: HDFC Bank
+detect_keywords: ["hdfc", "hdfc0"]
+date_formats: ["%d/%m/%y", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S"]
+columns:
+  date: ["date", "txn datetime", "value dt"]
+  narration: ["narration", "particulars", "description"]
+  debit: ["withdrawal amt", "debit"]
+  credit: ["deposit amt", "credit"]
+  balance: ["closing balance", "balance"]
+  ref: ["chq./ref.no.", "ref no", "upi", "utr"]
+  account: ["account", "acct"]

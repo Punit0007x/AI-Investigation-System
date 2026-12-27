@@ -1,0 +1,12 @@
+name: ICICI_STANDARD
+bank_name: ICICI Bank
+detect_keywords: ["icici", "icic0"]
+date_formats: ["%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d %H:%M:%S"]
+columns:
+  date: ["transaction date", "value date", "date"]
+  narration: ["transaction remarks", "narration", "particulars"]
+  debit: ["withdrawal amount", "debit"]
+  credit: ["deposit amount", "credit"]
+  balance: ["balance"]
+  ref: ["cheque number", "ref no", "utr", "upi"]
+  account: ["account", "acct"]

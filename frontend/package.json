@@ -1,0 +1,13 @@
+{
+  "name": "ai-investigation-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tauri v2 desktop wrapper for the offline AI Investigation Chat & CoWork System",
+  "scripts": {
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}

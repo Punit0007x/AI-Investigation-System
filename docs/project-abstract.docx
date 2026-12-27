@@ -1,0 +1,102 @@
+# AI Investigation Chat & CoWork System — Detailed Project Abstract
+
+---
+
+## 1. Executive Summary
+
+The **AI Investigation Chat & CoWork System** is a **100% offline, single-machine local desktop application** engineered for law enforcement **Investigating Officers (IOs)** and **System Administrators** to ingest, normalize, correlate, and analyze heterogeneous digital investigation evidence—including **Call Detail Records (CDR)**, **Internet Protocol Detail Records (IPDR)**, **Customer Application Forms (CAF)**, **Bank Statements**, and **scanned PDF/image documents**—through a bilingual **Tamil, English, and Tamil–English mixed ("Tanglish")** conversational assistant and document-drafting workspace.
+
+Unlike cloud-hosted AI tools that violate chain-of-custody, data-sovereignty, and confidentiality mandates, the system operates **entirely on the investigator's own computer** with **zero external network egress**. All structured case data, conversation histories, and audit logs reside in a local **PostgreSQL** database, scanned documents are processed locally via **Tesseract 5 (`eng+tam`)**, and natural-language reasoning is powered by a **locally hosted open-weight LLM** (`ollama:qwen3:8b` / `llama-server` on loopback `127.0.0.1`). Every analytical calculation is executed deterministically in SQL/Python rather than by the language model, ensuring **verifiable, row-cited, tamper-evident, and court-ready outputs**.
+
+---
+
+## 2. Problem Statement & Motivation
+
+Digital financial and cyber-enabled investigations routinely require officers to reconcile tens of thousands of telecom and banking rows across incompatible operator formats (e.g., CDR exports with multi-line metadata headers, inconsistent Indian bank statement layouts, IST vs. UTC timestamps, CGNAT-shared public IP addresses, and low-quality Tamil/English scanned KYC forms). Conventional workflows suffer from four critical bottlenecks:
+
+1. **Fragmented Manual Analysis:** Cross-referencing calling numbers, IMEIs, UPI narrations, and IPDR sessions across spreadsheets is slow and error-prone.
+2. **Cloud Privacy & Admissibility Risks:** Uploading sensitive subscriber records or bank statements to external LLM APIs breaks statutory confidentiality and chain-of-custody integrity.
+3. **LLM Hallucination & Role-Swap Hazards:** Unconstrained generative models fabricate numbers, miscompute totals, swap caller/receiver or debit/credit roles, or offer unsolicited legal conclusions.
+4. **Statutory Certification Friction:** Under **Section 63(4) of the Bharatiya Sakshya Adhiniyam, 2023 (BSA)** (upheld by the Supreme Court of India in *Pune Bar Association v. Union of India & Ors.*, 2026), secondary electronic evidence requires a two-part certificate (Part A by custodian, Part B by a qualified expert) disclosing cryptographic hash values.
+
+This system solves all four problems inside a single offline, role-segregated, forensically hardened desktop architecture.
+
+---
+
+## 3. Target Users & Strict Backend Role Segregation (FR-1)
+
+| Role | Permitted Capabilities | Backend-Enforced Restrictions (`HTTP 403`) |
+| :--- | :--- | :--- |
+| **Investigating Officer (IO)** | Create/reopen own cases, link one read-only evidence folder per case, scan/parse records, run/review OCR, query the bilingual AI assistant, run analytics & bounded workflows, view cross-case entity links across own cases, and generate versioned reports, notices, email drafts, and BSA §63(4) certificate drafts. | Cannot access Administrator user management, audit-log exports, anonymiser exports, or model-pack installation. |
+| **Administrator** | Manage user accounts (`IO` / `ADMIN`), view and export the append-only audit log, verify hash chains and sign Ed25519 chain-head checkpoints, preview/export PII-anonymised datasets for offline model improvement, and install/activate verified `.modelpack` releases. | **Strictly blocked** from using the AI chat, scanning/parsing case files, viewing raw investigation tables, or generating case documents. **Cannot edit or delete audit log entries.** |
+
+Authentication uses `bcrypt` (cost ≥ 12) / `argon2id` password hashing and an **application-only inactivity screen lock** (default: 30 minutes) that returns `HTTP 423 Locked` across all backend data routes until unlocked with the user's password—without locking the host OS screen.
+
+---
+
+## 4. Core Architectural Principles
+
+1. **Zero-Egress / Loopback-Only Operation (FR-14):** All backend services (`127.0.0.1:8765`), PostgreSQL (`127.0.0.1:5432`), and local LLM inference (`127.0.0.1:11434`) bind strictly to loopback interfaces. No outbound cloud APIs or SMTP mail clients exist in the runtime.
+2. **Read-Only Evidence & TOCTOU Protection (FR-4):** Evidence folders are opened strictly via read-only OS descriptors (`O_RDONLY`). Raw-byte **SHA-256** hashes are computed on first read *and re-verified at parse time and OCR time*; any mismatch halts processing with `TAMPER_WARNING` and logs `FILE_INTEGRITY_MISMATCH`. System-managed outputs reside in a separate directory hard-excluded from all folder scans (FR-12.6).
+3. **Tool-Card-First Grounding (FR-7, FR-8, FR-15.4):** Counts, rankings, time-window correlations, and pattern indicators are computed deterministically by parameterized SQL/Python tools. The UI renders structured tables and exact `executed_params` directly from tool JSON in **< 0.2s**, while the LLM streams concise explanatory prose referencing `[E1]..[En]` citation tokens.
+4. **Canonical Forensic Normalization:**
+   - **Single Phone Standard:** All phone numbers normalize to **E.164 digits without `+`** (e.g., Indian mobiles → `91XXXXXXXXXX`) via `normalize_phone_e164()` while preserving raw source strings verbatim.
+   - **Timezone Normalization:** Every timestamp preserves its verbatim string (`raw_ts_text`) alongside UTC-normalized `TIMESTAMPTZ` converted using the file's confirmed `source_timezone` (default prompt: `Asia/Kolkata`).
+5. **Bounded Agency Over Autonomy:** Multi-step workflows (`profile_suspect`, `trace_bank_trail`) run read-only checks, detect investigative gaps, propose draft notices, and pause in `AWAITING_IO_APPROVAL`—never auto-parsing, auto-linking, or issuing documents unilaterally.
+6. **Zero Case Data in Operational Logs (Section 16):** Python `app.log` uses an allow-list JSON formatter (`event_code`, `request_id`, `duration_ms`, `error_class` only), paired with PostgreSQL bind-parameter log suppression and `llama-server`/`ollama` prompt-logging hygiene.
+
+---
+
+## 5. System Architecture & Technology Stack
+
+- **Database Layer:** Local **PostgreSQL 16/19** (`docs/database/schema.sql`: **27 tables**, **6 SQL functions**, **3 triggers**) with `pgcrypto` and `pg_trgm`, `COPY`-protocol bulk CDR ingestion, resumable `import_jobs`/`job_items` checkpointing, and least-privilege `app_runtime` grants.
+- **Backend Daemon:** **Python + FastAPI** (`backend/app/`) organized into modular services (`security.py`, `normalizers.py`, `parsers_full.py`, `ocr_engine.py`, `analytics.py`, `analytics_full.py`, `ai_orchestrator.py`, `docgen.py`, `docgen_full.py`, `audit_signer.py`, `anonymiser.py`, `model_manager.py`, `logging_utils.py`).
+- **Local OCR Engine (v1.0):** **Tesseract 5 (`eng+tam`)** + `pymupdf` rasterizer + `Pillow`, storing extracts separately under `outputs/<case_id>/ocr_extracts/` explicitly labelled `"processed extract (OCR)"`, with a configurable confidence threshold (default `80%`) gating low-confidence fields until IO approval (FR-6.1–6.5).
+- **Local Generative AI:** **`ollama:qwen3:8b`** (`4.8 GB` GPU footprint on Apple M2 16 GB, Apache 2.0) adapted with **`think: false`**, **`keep_alive: 15m`**, **`num_ctx: 4096`**, SSE token streaming, deterministic-first routing + JSON tool-router fallback, and a fail-closed post-generation verifier.
+- **Document & PDF Engine:** `python-docx` / `docxtpl` for DOCX and **WeasyPrint** (HarfBuzz/Pango with `Tamil Sangam MN` / `Noto Sans Tamil`) for crisp Unicode Tamil+English PDF generation.
+- **Frontend Workspace:** Bilingual (**English / தமிழ்**) single-page web UI (`frontend/index.html`) designed for non-technical officers with a guided 4-step case workflow, native OS folder picker (`osascript` / `tkinter`), instant streaming tool cards, clickable `[E1]` source-inspection drawer, and one-click CoWork notice/email drafting.
+
+---
+
+## 6. Key Functional & Governance Capabilities
+
+### 6.1 Evidence Intake, Parsing & Cross-Case Linking (FR-2, FR-3, FR-5)
+- Magic-byte format detection (`CSV`, `TSV`, `XLSX`, `PDF_NATIVE`, `PDF_SCANNED`, `PDF_MIXED`, `IMAGE`, `TEXT`, `UNSUPPORTED`).
+- Header-row scoring skips operator metadata lines above CDR/Bank headers while preserving metadata.
+- Bank parser uses pluggable YAML layout profiles (SBI, HDFC, ICICI, Indian Bank/IOB/Canara/Axis + generic fallback) and runs balance-continuity checks.
+- Every rejected row is persisted in `import_rejections` with explicit reasons—zero silent drops (FR-5.6).
+- `case_entities` indexes normalized phones, IMEIs, bank accounts, UPI IDs, IPs, names, and ID numbers strictly per `owner_user_id`, enabling `find_cross_case_links()` across the same IO's cases without ever sharing chat memory (FR-2.4, FR-11.3).
+
+### 6.2 Deterministic Analytics & CGNAT-Aware Correlation (FR-8, FR-9)
+- **Suspect/Number Profile (FR-8.1):** Aggregates outgoing/incoming counts, total duration, IMEIs, towers, and linked bank narrations.
+- **Frequency & Ranking (FR-8.2):** Top contacts, unique vs. repeat counts, busiest days, and IST time-window filters.
+- **Cross-Record & CGNAT IP Correlation (FR-8.3):** UTC-normalized call↔bank time-window matching plus tiered IP correlation (`STRONG`: IP + port + overlapping time; `MEDIUM`: IP + overlapping time; `WEAK_CGNAT_AMBIGUOUS`: IP-only with explicit CGNAT shared-IP warning).
+- **Pattern Detection & Guidance (FR-8.4–8.6, FR-9):** Detects call forwarding, night-time activity, daily z-score spikes, rapid credit-then-debit pass-throughs, and round-amount transfers—always labeled as indicators for verification, paired with concrete "What next?" gap suggestions.
+
+### 6.3 Guardrailed Bilingual AI & Legal Gate (FR-7, FR-10, FR-11, FR-15)
+- **Language Mirroring:** Detects `en`, `ta`, or `mixed` and responds in the investigator's language while preserving IDs and `[Ex]` citations verbatim (including normalizing accidental `[ஈ1]` → `[E1]`).
+- **Absent-Data Refusal (FR-7.4):** Returns immediate refusal when no matching records exist—never fabricates names, numbers, or dates.
+- **Numeric Grounding Gate:** Rejects any LLM output containing ungrounded 10–15 digit numbers and falls back to verified deterministic text.
+- **Legal Provision Gate (FR-10.1–10.2):** Programmatically blocks unsolicited statute citations; when explicitly requested, wraps suggestions in the mandatory *"Advisory only — subject to verification by the Legal Cell"* banner.
+
+### 6.4 Document Generation, Versioning & BSA §63(4) (FR-4.3–4.4, FR-12)
+- **Case Reports (`PDF` + `DOCX`):** Include case number, source filenames, SHA-256 hashes, author, timestamp, and exact disclaimer (*"This document is a processed extract. Original files are preserved unaltered."*).
+- **Official Notices (`DOCX`) & Email Drafts (`.TXT`):** Include case number, author, and timestamp **only**—strictly omitting source filenames, hashes, and the report disclaimer (enforced by PostgreSQL `CHECK` constraint `chk_fr_4_3_report_metadata`).
+- **BSA §63(4) Certificate Draft (`DOCX`):** Pre-fills file inventory and verified SHA-256 hashes into Part A (Custodian) and Part B (Expert) draft blocks for Legal Cell review and manual execution.
+- **Immutable Versioning:** Every regeneration increments `version_num` (`v1`, `v2`, …) and computes output SHA-256 without overwriting prior versions.
+
+### 6.5 Tamper-Evident Audit Trail, Anonymiser & Model Lifecycle (FR-13, FR-15)
+- **Append-Only Hash-Chained Audit Log:** Protected by `REVOKE UPDATE, DELETE`, `BEFORE UPDATE OR DELETE OR TRUNCATE` triggers, SHA-256 row chaining (`prev_entry_hash` → `entry_hash`), and **external Ed25519 chain-head checkpoints** (`audit_chain_checkpoints`) signed with a key stored outside PostgreSQL.
+- **Admin Anonymisation Pipeline (FR-15.6):** Multi-pass regex + case-entity dictionary redaction with `ANON_PREVIEW_RAW_VIEW` audit logging, residual entity leak blocking, and mandatory manual review confirmation.
+- **Offline `.modelpack` Updater (FR-15.8–15.9):** Verifies `manifest.json` and per-file SHA-256 checksums before registering and activating model updates.
+
+---
+
+## 7. Verification & Current Readiness
+
+The system has been implemented and verified against a live **PostgreSQL 19.0** database, **Tesseract 5 (`eng+tam`)**, **WeasyPrint**, and **`ollama:qwen3:8b`** on macOS (Apple M2, 16 GB):
+
+- **Specification Artifacts:** Complete architecture ([docs/architecture.md](architecture.md)), PostgreSQL DDL ([docs/database/schema.sql](database/schema.sql)), OpenAPI 3.1 contract ([docs/api/openapi.yaml](api/openapi.yaml)), AI governance spec ([docs/ai-governance/model-eval-and-guardrails.md](ai-governance/model-eval-and-guardrails.md)), and FR traceability matrix ([docs/fr-traceability-matrix.md](fr-traceability-matrix.md)).
+- **Automated End-to-End Suites:** Both `backend/tests/test_vertical_slice.py` and `backend/tests/test_full_system.py` passed, verifying RBAC `403` isolation, `423` app-lock, TOCTOU SHA-256 re-verification, CDR/IPDR/CAF/Bank parsing, Tesseract `eng+tam` OCR + confidence review, CGNAT-tiered IP correlation, cross-case links, bounded workflows, FR-4.3 document differentiation, BSA §63(4) draft generation, Ed25519 audit checkpoint verification, anonymiser export, and `.modelpack` installation.
+- **Live Streaming & Tamil PDF Verification:** Verified `0.14s` time-to-first-tool-card over SSE streaming, row-level source preview, and `31,235`-byte WeasyPrint Tamil Unicode PDF generation.
+- **Remaining Phase 6 Packaging Work:** Native Tauri v2 desktop wrapping (`.dmg` / `.msi` / `.AppImage` with bundled PostgreSQL & `llama-server`) and formal **FR-15.11** held-out evaluation scoring on a full-scale station corpus.

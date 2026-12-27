@@ -1,0 +1,12 @@
+name: SBI_STANDARD
+bank_name: State Bank of India
+detect_keywords: ["state bank", "sbi", "sbin"]
+date_formats: ["%d %b %Y", "%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d %H:%M:%S"]
+columns:
+  date: ["txn date", "value date", "date time", "date"]
+  narration: ["description", "narration", "particulars"]
+  debit: ["debit", "withdrawal"]
+  credit: ["credit", "deposit"]
+  balance: ["balance"]
+  ref: ["ref no", "cheque no", "utr", "upi"]
+  account: ["account", "acct"]

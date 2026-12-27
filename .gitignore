@@ -1,0 +1,19 @@
+# Python & Virtual Environments
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Runtime Data, Outputs, Keystore & Operational Logs (NEVER commit case/key data)
+data/
+*.pem
+*.key
+
+# OS / Editor / Office Lock Metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+~$*.docx
+~$*.xlsx

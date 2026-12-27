@@ -1,0 +1,12 @@
+name: INDIAN_BANK_STANDARD
+bank_name: Indian Bank / IOB / Canara / Axis
+detect_keywords: ["indian bank", "idib", "iob", "ioba", "canara", "cnrb", "axis", "utib"]
+date_formats: ["%d-%m-%Y", "%d/%m/%Y", "%d %b %Y", "%Y-%m-%d %H:%M:%S"]
+columns:
+  date: ["txn date", "transaction date", "date time", "date"]
+  narration: ["particulars", "narration", "description", "remarks"]
+  debit: ["debit", "withdrawal", "dr"]
+  credit: ["credit", "deposit", "cr"]
+  balance: ["balance", "closing balance"]
+  ref: ["chq/ref", "upi", "ref no", "utr"]
+  account: ["account", "acct"]
