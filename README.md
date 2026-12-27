@@ -138,9 +138,9 @@ backend/.venv/bin/python backend/tests/test_full_system.py
 
 ## Team ByteCraft
 
-| Member | Role | Focus Area |
+| Member | Name | Focus Area |
 | :--- | :--- | :--- |
-| **Member 1** | `[Full Name]` | `[AI / LLM & Guardrails]` |
-| **Member 2** | `[Full Name]` | `[Backend, PostgreSQL & Forensics]` |
-| **Member 3** | `[Full Name]` | `[Frontend UI/UX & Bilingual Tamil]` |
-| **Member 4** | `[Full Name]` | `[Security, OCR & Packaging]` |
+| **Member 1** | **Punit** | AI / LLM Orchestration & Architecture |
+| **Member 2** | **Abhishek Sandron** | Backend, PostgreSQL & Forensic Integrity |
+| **Member 3** | **Yaswanth Raj D J** | Frontend UI/UX & Bilingual Tamil Experience |
+| **Member 4** | **Nishant S R** | Security, OCR Pipeline & Testing |
