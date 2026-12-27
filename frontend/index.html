@@ -32,7 +32,10 @@
     body {
       margin: 0;
       font-family: var(--sans);
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(rgba(5, 150, 105, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
       color: var(--text);
       font-size: 13.5px;
       line-height: 1.45;
@@ -40,19 +43,78 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Top Bar */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -24; }
+    }
+    .anim-in { animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .float-slow { animation: floatSlow 4.5s ease-in-out infinite; }
+    .edge-flow { stroke-dasharray: 6 6; animation: dashFlow 1.6s linear infinite; }
+
+    /* Top Bar + Navigation Links */
     header {
-      height: 50px;
+      height: 52px;
       padding: 0 18px;
-      background: #ffffff;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 14px;
       position: sticky;
       top: 0;
       z-index: 30;
     }
+    .top-nav { display: flex; align-items: center; gap: 4px; }
+    .top-nav-link {
+      background: transparent; border: 1px solid transparent;
+      color: var(--muted); padding: 5px 10px; border-radius: 6px;
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .top-nav-link:hover { color: var(--text); background: var(--surface-2); border-color: transparent; }
+    .top-nav-link.active { color: var(--accent-hi); background: var(--accent-dim); border-color: #a7f3d0; }
+
+    /* Login Split Hero */
+    .login-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.9fr;
+      gap: 18px;
+      align-items: stretch;
+      max-width: 1120px;
+      margin: 22px auto;
+    }
+    @media (max-width: 900px) { .login-grid { grid-template-columns: 1fr; } }
+    .login-hero {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+    }
+    .stat-mini-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px;
+    }
+    .stat-mini {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .stat-mini:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+    /* 3-Col Case Dashboard */
+    .grid-3 { display: grid; grid-template-columns: 1.2fr 1fr 0.95fr; gap: 14px; align-items: start; }
+    @media (max-width: 1100px) { .grid-3 { grid-template-columns: 1fr; } }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-mark {
       width: 28px; height: 28px; border-radius: 7px;
@@ -305,6 +367,13 @@
       <div class="brand-sub" data-i18n="appSub">127.0.0.1 LOOPBACK · ZERO CLOUD EGRESS</div>
     </div>
   </div>
+  <nav class="top-nav hidden" id="main-navbar">
+    <button class="top-nav-link active" id="nav-cases" onclick="backToCases()">Case Dockets</button>
+    <button class="top-nav-link hidden" id="nav-files" onclick="goStep('files', document.querySelectorAll('.nav-tab')[0])">Evidence</button>
+    <button class="top-nav-link hidden" id="nav-ocr" onclick="goStep('ocr', document.querySelectorAll('.nav-tab')[1])">OCR</button>
+    <button class="top-nav-link hidden" id="nav-chat" onclick="goStep('chat', document.querySelectorAll('.nav-tab')[2])">AI Chat &amp; Graph</button>
+    <button class="top-nav-link hidden" id="nav-docs" onclick="goStep('docs', document.querySelectorAll('.nav-tab')[3])">Reports &amp; BSA §63</button>
+  </nav>
   <div class="header-right">
     <span class="live-pill"><span class="pulse-dot"></span><span id="hdr-llm-status">OFFLINE · READY</span></span>
     <button class="ghost sm hidden" onclick="openCmd()" id="cmd-btn">⌘K Quick Actions</button>
@@ -315,26 +384,83 @@
 </header>
 
 <main>
-  <!-- 1. LOGIN -->
-  <section id="login-view" style="max-width: 440px; margin: 56px auto;">
-    <div class="card">
-      <div class="badge ok" style="margin-bottom:10px;">TEAM BYTECRAFT · LOCAL FORENSICS</div>
-      <h2 class="card-title" style="font-size:20px;" data-i18n="loginTitle">Authenticate Workspace</h2>
-      <p class="card-desc" data-i18n="loginDesc">All records, AI inference, and audit chains run strictly on this machine.</p>
+  <!-- 1. LOGIN (ANIMATED 2-COL SHOWCASE) -->
+  <section id="login-view" class="anim-in">
+    <div class="login-grid">
+      <div class="login-hero">
+        <div>
+          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <span class="badge ok">● TEAM BYTECRAFT · OFFLINE SUITE</span>
+            <span class="badge warn">BSA §63(4) READY</span>
+          </div>
+          <h2 style="margin:0 0 8px; font-size:24px; letter-spacing:-0.02em;">Sovereign AI for Cyber &amp; Financial Investigations</h2>
+          <p class="card-desc" style="font-size:13.5px; margin-bottom:14px;">
+            Analyze CDR, IPDR, CAF, bank statements, and scanned Tamil/English documents locally on your workstation—with cryptographic integrity and zero cloud exposure.
+          </p>
 
-      <label data-i18n="username">Username</label>
-      <input id="login-user" value="io_officer" />
-      <label data-i18n="password">Password</label>
-      <input id="login-pass" type="password" value="Officer@2026!" onkeydown="if(event.key==='Enter') login()" />
+          <!-- Animated Mini Network Graphic -->
+          <div class="float-slow" style="background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:12px;">
+            <svg viewBox="0 0 460 115" style="width:100%; height:110px; display:block;">
+              <line x1="75" y1="58" x2="180" y2="58" stroke="#059669" stroke-width="2" class="edge-flow" />
+              <line x1="180" y1="58" x2="285" y2="32" stroke="#059669" stroke-width="2" class="edge-flow" />
+              <line x1="180" y1="58" x2="285" y2="85" stroke="#d97706" stroke-width="2" class="edge-flow" />
+              <line x1="285" y1="32" x2="390" y2="58" stroke="#059669" stroke-width="2" class="edge-flow" />
+              <line x1="285" y1="85" x2="390" y2="58" stroke="#d97706" stroke-width="2" class="edge-flow" />
 
-      <button onclick="login()" style="width:100%; justify-content:center; margin-top:16px;" data-i18n="signIn">Enter Workspace →</button>
-      <div id="login-err" style="color:#fca5a5; font-size:12px; margin-top:8px;"></div>
+              <rect x="20" y="36" width="85" height="44" rx="8" fill="#fff" stroke="#059669" stroke-width="1.8" />
+              <text x="62" y="56" text-anchor="middle" font-size="10" font-weight="700" fill="#18181b" font-family="monospace">O_RDONLY</text>
+              <text x="62" y="70" text-anchor="middle" font-size="9" fill="#059669" font-family="monospace">SHA-256</text>
 
-      <div style="border-top:1px solid var(--border); margin-top:18px; padding-top:12px;">
-        <div class="mono" style="margin-bottom:8px;">DEMO CREDENTIALS:</div>
-        <div class="row">
-          <button class="secondary sm" onclick="fillDemo('io_officer', 'Officer@2026!')">Investigating Officer</button>
-          <button class="secondary sm" onclick="fillDemo('admin_user', 'Admin@2026!')">Administrator</button>
+              <rect x="140" y="36" width="85" height="44" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+              <text x="182" y="56" text-anchor="middle" font-size="10" font-weight="700" fill="#047857" font-family="monospace">PGSQL 19</text>
+              <text x="182" y="70" text-anchor="middle" font-size="9" fill="#52525b" font-family="monospace">Tool Cards</text>
+
+              <rect x="250" y="12" width="85" height="40" rx="8" fill="#fff" stroke="#059669" stroke-width="1.8" />
+              <text x="292" y="30" text-anchor="middle" font-size="10" font-weight="700" fill="#18181b" font-family="monospace">Qwen3-8B</text>
+              <text x="292" y="43" text-anchor="middle" font-size="8.5" fill="#059669" font-family="monospace">SSE Stream</text>
+
+              <rect x="250" y="65" width="85" height="40" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
+              <text x="292" y="83" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e" font-family="monospace">OCR 5.0</text>
+              <text x="292" y="96" text-anchor="middle" font-size="8.5" fill="#b45309" font-family="monospace">eng + tam</text>
+
+              <rect x="355" y="36" width="88" height="44" rx="8" fill="#18181b" stroke="#18181b" />
+              <text x="399" y="56" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="monospace">BSA §63</text>
+              <text x="399" y="70" text-anchor="middle" font-size="9" fill="#a7f3d0" font-family="monospace">PDF / DOCX</text>
+            </svg>
+          </div>
+
+          <div class="stat-mini-grid">
+            <div class="stat-mini"><div class="mono">EVIDENCE LOCK</div><div style="font-weight:700; margin-top:2px;">Read-Only + TOCTOU Re-Hash</div></div>
+            <div class="stat-mini"><div class="mono">AI GROUNDING</div><div style="font-weight:700; margin-top:2px;">0.14s Tool Cards + Citations</div></div>
+            <div class="stat-mini"><div class="mono">LANGUAGES</div><div style="font-weight:700; margin-top:2px;">English · தமிழ் · Tanglish</div></div>
+            <div class="stat-mini"><div class="mono">AUDIT TRAIL</div><div style="font-weight:700; margin-top:2px;">Append-Only + Ed25519</div></div>
+          </div>
+        </div>
+
+        <div class="mono" style="margin-top:16px; padding-top:10px; border-top:1px solid var(--border);">
+          Team ByteCraft: Punit · Abhishek Sandron · Yaswanth Raj D J · Nishant S R
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:0; display:flex; flex-direction:column; justify-content:center; padding:26px;">
+        <div class="badge ok" style="width:fit-content; margin-bottom:10px;">SECURE LOCAL AUTH</div>
+        <h2 class="card-title" style="font-size:20px;" data-i18n="loginTitle">Authenticate Workspace</h2>
+        <p class="card-desc" data-i18n="loginDesc">All records, AI inference, and audit chains run strictly on this machine.</p>
+
+        <label data-i18n="username">Username</label>
+        <input id="login-user" value="io_officer" />
+        <label data-i18n="password">Password</label>
+        <input id="login-pass" type="password" value="Officer@2026!" onkeydown="if(event.key==='Enter') login()" />
+
+        <button onclick="login()" style="width:100%; justify-content:center; margin-top:16px; padding:10px;" data-i18n="signIn">Enter Workspace →</button>
+        <div id="login-err" style="color:var(--err); font-size:12px; margin-top:8px;"></div>
+
+        <div style="border-top:1px solid var(--border); margin-top:20px; padding-top:14px;">
+          <div class="mono" style="margin-bottom:8px;">1-CLICK DEMO SIGN-IN:</div>
+          <div class="row">
+            <button class="secondary sm" onclick="fillDemo('io_officer', 'Officer@2026!')">Investigating Officer</button>
+            <button class="secondary sm" onclick="fillDemo('admin_user', 'Admin@2026!')">Administrator</button>
+          </div>
         </div>
       </div>
     </div>
@@ -354,18 +480,40 @@
     </div>
   </section>
 
-  <!-- 3. IO HOME (CASES) -->
-  <section id="io-home-view" class="hidden">
-    <div class="grid-2">
+  <!-- 3. IO HOME (RICH 3-COLUMN CASE DASHBOARD) -->
+  <section id="io-home-view" class="hidden anim-in">
+    <div class="kpi-strip">
+      <div class="kpi"><div class="kpi-label">Active Case Dockets</div><div class="kpi-val emerald" id="home-kpi-cases">0</div></div>
+      <div class="kpi"><div class="kpi-label">Local AI Engine</div><div class="kpi-val" id="home-kpi-llm">Qwen3-8B</div></div>
+      <div class="kpi"><div class="kpi-label">OCR Readiness</div><div class="kpi-val emerald">Tesseract eng+tam</div></div>
+      <div class="kpi"><div class="kpi-label">Network Boundary</div><div class="kpi-val">127.0.0.1 Offline</div></div>
+    </div>
+
+    <div class="grid-3">
       <div class="card">
-        <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
           <div>
             <h2 class="card-title" data-i18n="myCases">Active Case Dockets</h2>
-            <p class="card-desc" style="margin-bottom:0;" data-i18n="myCasesDesc">Select a case to open its AI assistant, link graph, and evidence.</p>
+            <p class="card-desc" style="margin-bottom:0;" data-i18n="myCasesDesc">Open AI assistant, link graph, or files.</p>
           </div>
           <span class="badge ok">IO ISOLATED</span>
         </div>
         <div id="cases-list"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">Quick Launch &amp; Intelligence Feed</h2>
+        <p class="card-desc">Jump straight into active workflows or verify station readiness.</p>
+        <div id="home-intel-feed"></div>
+        <div style="border-top:1px solid var(--border); margin-top:12px; padding-top:10px;">
+          <div class="mono" style="margin-bottom:6px;">BUILT-IN SAFEGUARDS:</div>
+          <div class="row">
+            <span class="badge ok">O_RDONLY Evidence</span>
+            <span class="badge ok">SHA-256 Re-Verify</span>
+            <span class="badge warn">CGNAT Tiering</span>
+            <span class="badge ok">BSA §63(4) Drafts</span>
+          </div>
+        </div>
       </div>
 
       <div class="card">
@@ -376,7 +524,7 @@
         <label>Police Station</label><input id="c-station" placeholder="Cyber Crime PS Chennai" />
         <label>District</label><input id="c-district" placeholder="Chennai" />
         <label>Brief Description</label><textarea id="c-desc" rows="2" placeholder="UPI fraud & telecom correlation"></textarea>
-        <button style="margin-top:14px; width:100%; justify-content:center;" onclick="createCase()" data-i18n="createCaseBtn">Create &amp; Open Case →</button>
+        <button style="margin-top:12px; width:100%; justify-content:center;" onclick="createCase()" data-i18n="createCaseBtn">Create &amp; Open Case →</button>
       </div>
     </div>
   </section>
@@ -683,11 +831,17 @@ async function api(path, opts = {}) {
 
 function showView(v) {
   ["login-view", "lock-view", "io-home-view", "io-case-view", "admin-view"].forEach(id => document.getElementById(id).classList.add("hidden"));
-  document.getElementById(v + "-view").classList.remove("hidden");
+  const el = document.getElementById(v + "-view");
+  el.classList.remove("hidden");
+  el.classList.add("anim-in");
   const authed = v !== "login" && v !== "lock";
+  const isIo = v === "io-home" || v === "io-case";
   document.getElementById("lock-btn").classList.toggle("hidden", !authed);
   document.getElementById("logout-btn").classList.toggle("hidden", !authed);
   document.getElementById("cmd-btn").classList.toggle("hidden", v !== "io-case");
+  document.getElementById("main-navbar").classList.toggle("hidden", !isIo);
+  ["nav-files", "nav-ocr", "nav-chat", "nav-docs"].forEach(id => document.getElementById(id).classList.toggle("hidden", v !== "io-case"));
+  document.getElementById("nav-cases").classList.toggle("active", v === "io-home");
 }
 
 (async () => {
@@ -718,10 +872,17 @@ async function logout() { await api("/auth/logout", { method: "POST" }).catch(()
 
 async function loadCases() {
   const cases = await api("/cases");
+  document.getElementById("home-kpi-cases").textContent = cases.length;
   const el = document.getElementById("cases-list");
-  if (!cases.length) { el.innerHTML = "<p class='muted'>No cases yet. Register one on the right →</p>"; return; }
+  const feed = document.getElementById("home-intel-feed");
+  if (!cases.length) {
+    el.innerHTML = "<p class='muted'>No cases yet. Register one on the right →</p>";
+    feed.innerHTML = "<p class='muted'>Create your first case to see recent activity.</p>";
+    return;
+  }
   el.innerHTML = "";
-  cases.forEach(c => {
+  feed.innerHTML = "";
+  cases.forEach((c, idx) => {
     const row = document.createElement("div"); row.className = "case-row";
     row.innerHTML = `
       <div>
@@ -734,6 +895,23 @@ async function loadCases() {
         <button class="sm" onclick='openCase(${JSON.stringify(c).replace(/'/g, "&#39;")}, "chat")'>Open AI Chat →</button>
       </div>`;
     el.appendChild(row);
+
+    if (idx < 3) {
+      const fitem = document.createElement("div");
+      fitem.className = "stat-mini";
+      fitem.style.marginBottom = "8px";
+      fitem.innerHTML = `
+        <div class="row" style="justify-content:space-between;">
+          <strong>${c.crime_number}</strong>
+          <span class="mono">${new Date(c.last_activity_at).toLocaleDateString()}</span>
+        </div>
+        <div class="muted" style="margin:3px 0 6px;">${c.evidence_folder_path ? 'Folder linked & ready' : 'Pending folder link'}</div>
+        <div class="row">
+          <button class="secondary sm" onclick='openCase(${JSON.stringify(c).replace(/'/g, "&#39;")}, "chat")'>Ask AI</button>
+          <button class="ghost sm" onclick='openCase(${JSON.stringify(c).replace(/'/g, "&#39;")}, "docs")'>BSA §63 / Docs</button>
+        </div>`;
+      feed.appendChild(fitem);
+    }
   });
 }
 
@@ -771,9 +949,14 @@ async function openCase(c, preferredStep = null) {
 
 function goStep(step, btn) {
   ["files", "ocr", "chat", "docs"].forEach(s => document.getElementById("step-" + s).classList.add("hidden"));
-  document.getElementById("step-" + step).classList.remove("hidden");
+  const panel = document.getElementById("step-" + step);
+  panel.classList.remove("hidden");
+  panel.classList.add("anim-in");
   document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
+  ["nav-cases", "nav-files", "nav-ocr", "nav-chat", "nav-docs"].forEach(id => document.getElementById(id).classList.remove("active"));
+  const navEl = document.getElementById("nav-" + step);
+  if (navEl) navEl.classList.add("active");
 }
 
 function useSampleFolder() { document.getElementById("folder-input").value = samplePath; }
